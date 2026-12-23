@@ -3,6 +3,7 @@ package com.margelo.nitro.app.scanner
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.invoke
 import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitro.renderer.HybridViewSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
 import com.margelo.nitro.renderer.ViewState
@@ -14,7 +15,7 @@ private constructor(
 ) : HybridScannerViewSpec(), NativeView, ViewOperations by nativeState {
   private val camera = ScannerCamera(
     container.previewView,
-    onReady = { hasTorch -> onReady?.invoke(hasTorch) },
+    onReady = { abilities -> onReady?.invoke(abilities) },
     onCodes = { codes -> onCodes?.invoke(codes) },
     onError = { error -> onError?.invoke(error) },
   )
@@ -31,14 +32,41 @@ private constructor(
       camera.torch = value
     }
 
-  override var onReady: Callback<(hasTorch: Boolean) -> Unit>? = null
+  override var zoom: Double
+    get() = camera.zoom.toDouble()
+    set(value) {
+      camera.zoom = value.toFloat()
+    }
+
+  override var brightness: Double
+    get() = camera.brightness
+    set(value) {
+      camera.brightness = value
+    }
+
+  override var aim: HybridViewSpec? = null
+    set(value) {
+      field = value
+      camera.aim.aim = (value as? NativeView)?.nativeState?.view
+    }
+
+  override var onReady: Callback<(abilities: CameraAbilities) -> Unit>? = null
+  override var onZoom: Callback<(zoom: Double) -> Unit>? = null
   override var onCodes: Callback<(codes: Array<ScannedCode>) -> Unit>? = null
   override var onError: Callback<(error: ScannerError) -> Unit>? = null
 
   init {
     nativeState.bind(this)
     container.onWindowChange = { inWindow -> if (inWindow) camera.start() else camera.stop() }
+    container.onTap = camera::focusAt
+    container.onPinch = { factor ->
+      val zoom = camera.clampZoom(camera.zoom * factor)
+      camera.zoom = zoom
+      onZoom?.invoke(zoom.toDouble())
+    }
   }
+
+  override fun focus() = camera.focusOnAim()
 
   companion object : HybridScannerViewSpec.Companion {
     override fun constructor(): HybridScannerView {

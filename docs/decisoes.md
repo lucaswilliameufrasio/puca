@@ -13,9 +13,19 @@ Usamos trechos dele (MIT) e escrevemos o resto. Se ele ganhar leitura, reavaliar
 ## Regras de leitura
 
 - Código linear só vale se dois quadros seguidos com leitura concordarem. ITF e Codabar não têm dígito verificador obrigatório, e um quadro borrado pode dar um número errado.
-- Só é lido o que aparece na tela; o corte lateral da prévia fica de fora.
-- Um código fechado não reabre enquanto continuar na frente da câmera (1,5 s fora do quadro libera).
+- Só é lido o código que está inteiro dentro do quadro, com 12 pontos de folga em volta (2026-12-23). Antes valia a tela toda, e no teste em aparelho isso pareceu defeito.
+- Depois de fechar um resultado, a leitura automática espera 3 s, com uma barra mostrando o tempo. "Ler agora" pula a espera. Antes o mesmo código só voltava depois de sair da câmera por 1,5 s, sem nada na tela explicando.
+- No Android, o recorte do quadro também é lido na metade do tamanho: o zxing-cpp falhava com um EAN nítido em um tamanho exato e lia em outros.
 - Link nunca abre sozinho, e só `http` e `https` ganham o botão. O endereço aparece inteiro.
+
+## Controles da câmera (2026-12-23)
+
+Pedidos depois do primeiro teste em aparelho: o Poco estourava a luz e o boleto precisava de aproximação.
+
+- A luz é medida no centro do quadro, não na cena inteira. É o que evita uma tela acesa sair branca num ambiente escuro.
+- O brilho vai de −4 a +4 e usa a compensação de exposição da câmera: toda a faixa no Android, 3 pontos para cada lado no iOS.
+- O zoom vai até 8×, por pinça ou botões. 1× é a lente principal.
+- Tocar na imagem foca e mede a luz ali por 3 s; "Ler agora" faz isso no quadro.
 
 ## Visual
 

@@ -1,17 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { Linking } from 'nitro-links'
 import { Application } from 'nitro-ui-core'
-import { ScannerView, type CameraPermission, type ScannedCode, type ScannerErrorCode } from 'app-scanner'
-import { Image, Text, View, useSafeAreaInsets } from 'nitro-ui-renderer'
+import {
+  ScannerView,
+  type CameraAbilities,
+  type CameraPermission,
+  type ScannedCode,
+  type ScannerErrorCode,
+  type ScannerViewRef,
+} from 'app-scanner'
+import { Image, Text, View, useSafeAreaInsets, type ViewRef } from 'nitro-ui-renderer'
 import galleryIcon from './assets/icons/gallery.svg'
+import scanIcon from './assets/icons/scan.svg'
 import torchIcon from './assets/icons/torch.svg'
 import { Pressable, TextButton } from './Button'
 import { FrameFilter } from './codes'
+import { brightnessLabel, stepBrightness, stepZoom, zoomLabel } from './controls'
+import { CooldownBar } from './CooldownBar'
 import { ResultSheet } from './ResultSheet'
 import { scanner, t } from './scanner'
+import { Stepper } from './Stepper'
 import { color } from './theme'
 
 const NOTE_MS = 3500
+/** From closing a result to reading by itself again: time to move to another code. */
+const COOLDOWN_MS = 3000
+/** How long "read now" looks before saying it found nothing. */
+const SEARCH_MS = 3000
 
 export function App() {
   const safeArea = useSafeAreaInsets()
@@ -19,7 +34,12 @@ export function App() {
   const [permission, setPermission] = useState<CameraPermission>(() => scanner.getPermission())
   const [problem, setProblem] = useState<ScannerErrorCode | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [hasTorch, setHasTorch] = useState(false)
+  const [abilities, setAbilities] = useState<CameraAbilities | null>(null)
+  const camera = useRef<ScannerViewRef>(null)
+  const [frame, setFrame] = useState<ViewRef | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [brightness, setBrightness] = useState(0)
+  const [phase, setPhase] = useState<'watching' | 'cooldown' | 'searching'>('watching')
   const [torch, setTorch] = useState(false)
   const [codes, setCodes] = useState<ScannedCode[] | null>(null)
   const [readingImage, setReadingImage] = useState(false)
@@ -51,6 +71,22 @@ export function App() {
   }, [note])
 
   useEffect(() => {
+    if (phase === 'watching') {
+      return
+    }
+    const timer = setTimeout(
+      () => {
+        setPhase('watching')
+        if (phase === 'searching') {
+          setNote(t.notRead)
+        }
+      },
+      phase === 'cooldown' ? COOLDOWN_MS : SEARCH_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [phase])
+
+  useEffect(() => {
     scanner.onBack = codes === null ? undefined : close
   }, [codes])
 
@@ -60,23 +96,30 @@ export function App() {
 
   function show(found: ScannedCode[]) {
     setNote(null)
+    setPhase('watching')
     setCodes(found)
     scanner.confirm()
   }
 
   function close() {
-    if (codes !== null) {
-      filter.current.dismiss(codes, Date.now())
-    }
+    filter.current.reset()
     setCodes(null)
+    setPhase('cooldown')
+  }
+
+  function readNow() {
+    setNote(null)
+    setPhase('searching')
+    scanner.announce(t.searching)
+    camera.current?.focus()
   }
 
   function onFrame(found: ScannedCode[]) {
     // A frame can already be on its way when the sheet opens.
-    if (codes !== null || readingImage) {
+    if (!scanning) {
       return
     }
-    const accepted = filter.current.accept(found, Date.now())
+    const accepted = filter.current.accept(found)
     if (accepted.length > 0) {
       show(accepted)
     }
@@ -86,6 +129,7 @@ export function App() {
     if (readingImage) {
       return
     }
+    setPhase('watching')
     setReadingImage(true)
     try {
       const result = await scanner.scanImage()
@@ -106,12 +150,17 @@ export function App() {
     setAttempt((previous) => previous + 1)
   }
 
+  const scanning = codes === null && !readingImage && phase !== 'cooldown'
   const live = permission === 'granted' && problem === null
   let message = t.hint
   if (note !== null) {
     message = note
   } else if (readingImage) {
     message = t.reading
+  } else if (phase === 'cooldown') {
+    message = t.cooldown
+  } else if (phase === 'searching') {
+    message = t.searching
   }
 
   return (
@@ -119,13 +168,18 @@ export function App() {
       {live ? (
         <ScannerView
           key={String(attempt)}
+          ref={camera}
           layout={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          scanning={codes === null && !readingImage}
+          scanning={scanning}
           torch={torch}
-          onReady={setHasTorch}
+          zoom={zoom}
+          brightness={brightness}
+          aim={frame}
+          onReady={setAbilities}
+          onZoom={setZoom}
           onCodes={onFrame}
           onError={(error) => {
-            setHasTorch(false)
+            setAbilities(null)
             setTorch(false)
             if (error.code === 'permission') {
               setPermission(scanner.getPermission())
@@ -138,40 +192,77 @@ export function App() {
 
       <View
         style={{ opacity: codes === null ? 1 : 0 }}
-        isUserInteractionEnabled={codes === null}
+        // Touches go through to the camera, for a pinch or a tap.
+        isUserInteractionEnabled={codes === null && !live}
         layout={{
           flex: 1,
           paddingTop: safeArea.top + 24,
-          paddingBottom: safeArea.bottom + 24,
           paddingHorizontal: 24,
           alignItems: 'center',
+          justifyContent: 'center',
+          gap: 16,
         }}
       >
-        <View layout={{ flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-          {live ? (
-            <View
-              layout={{ width: 280, height: 280, borderWidth: 2 }}
-              style={{ borderColor: color.white, cornerRadius: 28 }}
-            />
-          ) : (
-            <Trouble permission={permission} problem={problem} onAllow={askForCamera} onRetry={retry} />
-          )}
+        {live ? (
+          <View
+            ref={setFrame}
+            layout={{ width: '100%', maxWidth: 360, height: 240, borderWidth: 2 }}
+            style={{ borderColor: color.white, cornerRadius: 28 }}
+          />
+        ) : (
+          <Trouble permission={permission} problem={problem} onAllow={askForCamera} onRetry={retry} />
+        )}
+        {/* A set height, so the frame stays still while the message changes. */}
+        <View layout={{ width: '100%', maxWidth: 320, height: 64 }}>
           {live || note !== null || readingImage ? (
             <View
               // A set width: a pill sized by its text cuts the last word on Android.
-              layout={{ width: '100%', maxWidth: 320, paddingHorizontal: 12, paddingVertical: 10 }}
+              layout={{ width: '100%', paddingHorizontal: 20, paddingVertical: 10, gap: 8 }}
               style={{ background: color.veil, cornerRadius: 20 }}
             >
               <Text fontSize={15} color={color.white} textAlign="center">
                 {message}
               </Text>
+              {live && message === t.cooldown ? <CooldownBar duration={COOLDOWN_MS} /> : null}
             </View>
           ) : null}
         </View>
+      </View>
 
-        <View layout={{ flexDirection: 'row', gap: 48, justifyContent: 'center', height: 104 }}>
+      <View
+        style={{ opacity: codes === null ? 1 : 0 }}
+        isUserInteractionEnabled={codes === null}
+        layout={{ paddingTop: 16, paddingBottom: safeArea.bottom + 24, alignItems: 'center', gap: 20 }}
+      >
+        {live && abilities !== null ? (
+          <View layout={{ flexDirection: 'row', gap: 12 }}>
+            {abilities.maxZoom > 1 ? (
+              <Stepper
+                label={t.zoom}
+                value={zoomLabel(zoom, t.decimal)}
+                less={{ label: t.zoomOut, enabled: zoom > 1, run: () => setZoom(stepZoom(zoom, -1, abilities.maxZoom)) }}
+                more={{
+                  label: t.zoomIn,
+                  enabled: zoom < abilities.maxZoom,
+                  run: () => setZoom(stepZoom(zoom, 1, abilities.maxZoom)),
+                }}
+              />
+            ) : null}
+            {abilities.canSetBrightness ? (
+              <Stepper
+                label={t.brightness}
+                value={brightnessLabel(brightness)}
+                less={{ label: t.darker, enabled: brightness > -1, run: () => setBrightness(stepBrightness(brightness, -1)) }}
+                more={{ label: t.brighter, enabled: brightness < 1, run: () => setBrightness(stepBrightness(brightness, 1)) }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        <View layout={{ flexDirection: 'row', gap: 12, justifyContent: 'center', height: 104 }}>
           <RoundButton icon={galleryIcon} label={t.gallery} onPress={readImage} />
-          {live && hasTorch ? (
+          {live ? <RoundButton icon={scanIcon} label={t.readNow} onPress={readNow} /> : null}
+          {live && abilities?.hasTorch === true ? (
             <RoundButton
               icon={torchIcon}
               label={t.torch}

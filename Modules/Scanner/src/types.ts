@@ -6,6 +6,14 @@ export interface ScannedCode {
   linear: boolean
 }
 
+/** What the camera in use can do. */
+export interface CameraAbilities {
+  hasTorch: boolean
+  /** The closest zoom, where 1 is the main lens as it is. 1 when it can't zoom. */
+  maxZoom: number
+  canSetBrightness: boolean
+}
+
 /**
  * - `unavailable`: the device has no back camera (the iOS simulator has none).
  * - `permission`: the app isn't allowed to use the camera.

@@ -7,6 +7,7 @@ import android.util.Size
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -20,6 +21,8 @@ import androidx.lifecycle.Observer
 import com.margelo.nitro.renderer.AndroidHost
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * The camera behind one view, bound to the Activity's lifecycle while the
@@ -28,7 +31,7 @@ import java.util.concurrent.Executors
  */
 internal class ScannerCamera(
   private val previewView: PreviewView,
-  private val onReady: (hasTorch: Boolean) -> Unit,
+  private val onReady: (CameraAbilities) -> Unit,
   private val onCodes: (Array<ScannedCode>) -> Unit,
   private val onError: (ScannerError) -> Unit,
 ) {
@@ -51,6 +54,25 @@ internal class ScannerCamera(
       applyTorch()
     }
 
+  /** From 1, the main lens as it is. */
+  var zoom = 1f
+    set(value) {
+      if (field == value) return
+      field = value
+      applyZoom()
+    }
+
+  /** From -1 to 1, over all the camera's exposure compensation. */
+  var brightness = 0.0
+    set(value) {
+      if (field == value) return
+      field = value
+      applyBrightness()
+    }
+
+  val aim = AimTracker(previewView) { measureLightOnAim() }
+  private val backToAim = Runnable { measureLightOnAim() }
+
   private val stateObserver = Observer<CameraState> { state ->
     val error = state.error ?: return@Observer
     // The camera reopens by itself after a recoverable error.
@@ -62,6 +84,7 @@ internal class ScannerCamera(
   fun start() {
     if (active) return
     active = true
+    aim.start()
     val context = previewView.context
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       onError(ScannerError(ScannerErrorCode.PERMISSION, "The app isn't allowed to use the camera."))
@@ -83,6 +106,8 @@ internal class ScannerCamera(
   fun stop() {
     if (!active) return
     active = false
+    aim.stop()
+    previewView.removeCallbacks(backToAim)
     camera?.cameraInfo?.cameraState?.removeObserver(stateObserver)
     camera = null
     analysis?.let {
@@ -138,13 +163,76 @@ internal class ScannerCamera(
     camera = bound
     bound.cameraInfo.cameraState.observeForever(stateObserver)
     applyTorch()
-    onReady(bound.cameraInfo.hasFlashUnit())
+    applyZoom()
+    applyBrightness()
+    measureLightOnAim()
+    onReady(
+      CameraAbilities(
+        bound.cameraInfo.hasFlashUnit(),
+        clampZoom(MAX_ZOOM).toDouble(),
+        bound.cameraInfo.exposureState.isExposureCompensationSupported,
+      )
+    )
+  }
+
+  fun clampZoom(zoom: Float): Float {
+    val most = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+    return zoom.coerceIn(1f, minOf(most, MAX_ZOOM).coerceAtLeast(1f))
+  }
+
+  fun focusOnAim() {
+    val area = aim.area ?: return focusAt(previewView.width / 2f, previewView.height / 2f)
+    focusAt(area.centerX() * previewView.width, area.centerY() * previewView.height)
+  }
+
+  /** Focuses once and measures the light there, then goes back to following the aim. */
+  fun focusAt(x: Float, y: Float) {
+    val point = previewView.meteringPointFactory.createPoint(x, y)
+    measure(
+      FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+        .setAutoCancelDuration(FOCUS_MS, TimeUnit.MILLISECONDS)
+        .build()
+    )
+    previewView.removeCallbacks(backToAim)
+    previewView.postDelayed(backToAim, FOCUS_MS + 100)
+  }
+
+  /**
+   * Exposes for what is in the aim: a lit screen in a dark room is washed out
+   * otherwise. Leaves the focus alone, so it stays continuous.
+   */
+  private fun measureLightOnAim() {
+    val area = aim.area ?: return
+    if (previewView.width == 0) return
+    val point = previewView.meteringPointFactory
+      .createPoint(area.centerX() * previewView.width, area.centerY() * previewView.height, AIM_SIZE)
+    measure(FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).disableAutoCancel().build())
+  }
+
+  private fun measure(action: FocusMeteringAction) {
+    val camera = camera ?: return
+    // Some cameras only measure the whole picture.
+    if (camera.cameraInfo.isFocusMeteringSupported(action)) camera.cameraControl.startFocusAndMetering(action)
+  }
+
+  private fun applyZoom() {
+    camera?.cameraControl?.setZoomRatio(clampZoom(zoom))
+  }
+
+  private fun applyBrightness() {
+    val camera = camera ?: return
+    val state = camera.cameraInfo.exposureState
+    if (!state.isExposureCompensationSupported) return
+    val range = state.exposureCompensationRange
+    val index = if (brightness < 0) -brightness * range.lower else brightness * range.upper
+    camera.cameraControl.setExposureCompensationIndex(index.roundToInt().coerceIn(range.lower, range.upper))
   }
 
   private fun analyze(reader: CodeReader, image: ImageProxy) {
     val codes = image.use {
       if (!scanning) return
       try {
+        aim.area?.let(it::cropTo)
         reader.read(it)
       } catch (error: RuntimeException) {
         // One unreadable frame; the next one gets its own chance.
@@ -159,5 +247,12 @@ internal class ScannerCamera(
   private fun applyTorch() {
     val camera = camera ?: return
     if (camera.cameraInfo.hasFlashUnit()) camera.cameraControl.enableTorch(torch)
+  }
+
+  private companion object {
+    const val MAX_ZOOM = 8f
+    const val FOCUS_MS = 3000L
+    /** Side of the light-measuring area, as a fraction of the picture. */
+    const val AIM_SIZE = 0.3f
   }
 }

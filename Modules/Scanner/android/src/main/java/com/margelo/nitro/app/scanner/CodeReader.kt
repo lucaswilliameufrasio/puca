@@ -19,6 +19,10 @@ internal class CodeReader {
       tryRotate = true
       tryInvert = true
       tryDownscale = true
+      // The part of a frame inside the aim is small, and a sharp code can still
+      // fail at one size and read at another. The defaults only retry big images.
+      downscaleThreshold = 200
+      downscaleFactor = 2
       textMode = BarcodeReader.TextMode.PLAIN
     }
   )

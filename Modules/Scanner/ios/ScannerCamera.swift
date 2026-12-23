@@ -11,10 +11,15 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
   // Owned by `queue`.
   private var device: AVCaptureDevice?
   private var torch = false
+  private var zoom = 1.0
+  private var brightness = 0.0
+  /// The zoom factor at which the main lens takes over; 1 on a single camera.
+  private var mainLens = 1.0
 
   // Owned by the main thread.
   var scanning = true
-  var onReady: ((Bool) -> Void)?
+  var onReady: ((CameraAbilities) -> Void)?
+  var isAimedAt: ((AVMetadataObject) -> Bool)?
   var onCodes: (([ScannedCode]) -> Void)?
   var onError: ((ScannerError) -> Void)?
   private var observer: (any NSObjectProtocol)?
@@ -58,13 +63,46 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     }
   }
 
+  /// From 1, the main lens as it is.
+  func setZoom(_ zoom: Double) {
+    queue.async { [weak self] in
+      self?.zoom = zoom
+      self?.applyZoom()
+    }
+  }
+
+  /// From -1 to 1.
+  func setBrightness(_ brightness: Double) {
+    queue.async { [weak self] in
+      self?.brightness = brightness
+      self?.applyBrightness()
+    }
+  }
+
+  /// Measures the light at a point of the device's own coordinates, and focuses there too if asked.
+  func pointOfInterest(_ point: CGPoint, refocus: Bool) {
+    queue.async { [weak self] in
+      self?.change { device in
+        if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
+          device.exposurePointOfInterest = point
+          device.exposureMode = .continuousAutoExposure
+        }
+        // Stays continuous: a fixed focus would miss the next code.
+        if refocus, device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+          device.focusPointOfInterest = point
+          device.focusMode = .continuousAutoFocus
+        }
+      }
+    }
+  }
+
   func metadataOutput(
     _ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection
   ) {
     guard scanning else { return }
     let codes = objects.compactMap { object -> ScannedCode? in
       guard let code = object as? AVMetadataMachineReadableCodeObject, let text = code.stringValue,
-        let format = CodeFormat.camera.first(where: { $0.type == code.type })
+        let format = CodeFormat.camera.first(where: { $0.type == code.type }), isAimedAt?(code) ?? true
       else { return nil }
       return ScannedCode(format: format.name, text: text, linear: format.linear)
     }
@@ -90,8 +128,11 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     // When it couldn't start, the runtime error notification says why.
     guard session.isRunning else { return }
     applyTorch()
-    let hasTorch = device?.hasTorch ?? false
-    DispatchQueue.main.async { [weak self] in self?.onReady?(hasTorch) }
+    applyZoom()
+    applyBrightness()
+    guard let device else { return }
+    let abilities = CameraAbilities(hasTorch: device.hasTorch, maxZoom: maxZoom(device), canSetBrightness: true)
+    DispatchQueue.main.async { [weak self] in self?.onReady?(abilities) }
   }
 
   /// A virtual camera switches lenses by itself, so small codes focus up close.
@@ -122,14 +163,32 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
     // A virtual camera starts on its ultra-wide lens; show what the main one does.
     if let main = camera.virtualDeviceSwitchOverVideoZoomFactors.first, camera.deviceType != .builtInWideAngleCamera {
-      camera.videoZoomFactor = CGFloat(truncating: main)
+      mainLens = main.doubleValue
+      camera.videoZoomFactor = mainLens
     }
   }
 
-  private func applyTorch() {
-    guard let device, device.hasTorch, session.isRunning, (try? device.lockForConfiguration()) != nil else { return }
-    device.torchMode = torch ? .on : .off
+  private func change(_ apply: (AVCaptureDevice) -> Void) {
+    guard let device, session.isRunning, (try? device.lockForConfiguration()) != nil else { return }
+    apply(device)
     device.unlockForConfiguration()
+  }
+
+  private func applyTorch() {
+    change { if $0.hasTorch { $0.torchMode = torch ? .on : .off } }
+  }
+
+  private func maxZoom(_ device: AVCaptureDevice) -> Double {
+    max(1, min(8, device.maxAvailableVideoZoomFactor / mainLens))
+  }
+
+  private func applyZoom() {
+    change { $0.videoZoomFactor = mainLens * min(max(zoom, 1), maxZoom($0)) }
+  }
+
+  private func applyBrightness() {
+    // The full range, 8 stops each way, is far more than a scan needs.
+    change { $0.setExposureTargetBias(Float(min(max(brightness * 3, Double($0.minExposureTargetBias)), Double($0.maxExposureTargetBias)))) }
   }
 
   private func fail(_ code: ScannerErrorCode, _ message: String) {
