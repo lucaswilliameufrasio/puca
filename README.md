@@ -25,9 +25,9 @@ Hoje ele é assinado com a chave de debug; troque antes de publicar.
 
 ## Estado
 
-- Android: testado em emulador (API 35).
-- iOS: escrito, mas **ainda não compilado**.
-- Câmera física (foco, pouca luz, lanterna): **ainda não testada**.
+- Android: testado em emulador (API 35); instala e abre num Poco (Android 15).
+- iOS: compila para aparelho e foi testado no simulador (iOS 27), que não tem câmera: só a leitura por imagem.
+- Câmera física (foco, pouca luz, lanterna), nos dois sistemas: **ainda não testada**.
 
 ## Licença de terceiros
 

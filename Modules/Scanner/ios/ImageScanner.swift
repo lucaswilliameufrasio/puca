@@ -1,5 +1,6 @@
 internal import Foundation
 internal import NitroModules
+internal import OSLog
 internal import PhotosUI
 internal import UIKit
 internal import UniformTypeIdentifiers
@@ -34,12 +35,19 @@ final class ImageScanner: NSObject, PHPickerViewControllerDelegate {
         guard let data else { throw error ?? RuntimeError("The picture couldn't be opened.") }
         return ImageScan(cancelled: false, codes: try Self.read(data))
       }
+      if case .failure(let error) = result {
+        Logger(subsystem: "PucaScanner", category: "image").warning("A picture couldn't be read: \(error, privacy: .public)")
+      }
       DispatchQueue.main.async { self.completion(result) }
     }
   }
 
   private static func read(_ data: Data) throws -> [ScannedCode] {
     let request = VNDetectBarcodesRequest()
+    #if targetEnvironment(simulator)
+      // Newer revisions need hardware the simulator doesn't have.
+      request.revision = VNDetectBarcodesRequestRevision1
+    #endif
     let supported = try request.supportedSymbologies()
     request.symbologies = CodeFormat.image.map(\.type).filter(supported.contains)
     // The handler reads the picture's own rotation from its data.
