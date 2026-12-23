@@ -65,7 +65,9 @@ Feito com [NitroUI](https://nitro-ui.com).
 - Câmera física (foco, pouca luz, lanterna), nos dois sistemas: **ainda não testada**.
 - Boleto de 44 dígitos: testado pela galeria; pela câmera, ainda não.
 
-## Licença de terceiros
+## Licença
+
+[MIT](LICENSE).
 
 Parte do módulo vem do `nitro-ui-camera` (MIT); a leitura no Android usa o `zxing-cpp` (Apache 2.0).
 Veja `Modules/Scanner/NOTICE`.
