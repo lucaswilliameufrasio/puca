@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "types": ["bun"] },
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "include": ["src", "nitro-env.d.ts"]
+}

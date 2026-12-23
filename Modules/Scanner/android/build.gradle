@@ -1,0 +1,10 @@
+// Applied to NitroUI's runtime library.
+// zxing-cpp stays at 3.1.x: 3.2 needs compileSdk 37 and NitroUI builds with 36.
+dependencies {
+  def camerax = "1.6.2"
+  implementation "androidx.camera:camera-core:$camerax"
+  implementation "androidx.camera:camera-camera2:$camerax"
+  implementation "androidx.camera:camera-lifecycle:$camerax"
+  implementation "androidx.camera:camera-view:$camerax"
+  implementation "io.github.zxing-cpp:android:3.1.1"
+}
