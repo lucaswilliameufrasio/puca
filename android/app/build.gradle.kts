@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example.puca"
+  namespace = "com.lucaswilliameufrasio.puca"
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "com.example.puca"
+    applicationId = "com.lucaswilliameufrasio.puca"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

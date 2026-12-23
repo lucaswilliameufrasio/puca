@@ -1,4 +1,4 @@
-package com.example.puca
+package com.lucaswilliameufrasio.puca
 
 import com.margelo.nitroui.runtime.NitroActivity
 
