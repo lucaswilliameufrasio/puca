@@ -1,6 +1,6 @@
 import { Android, iOS, type HybridObject } from 'nitro-core'
 import type { View } from 'nitro-ui-renderer/hybrids'
-import type { CameraPermission, ImageScan, ScannedCode, ScannerError } from './types'
+import type { CameraAbilities, CameraPermission, ImageScan, ScannedCode, ScannerError } from './types'
 
 export * from '#nitro/ScannerView'
 export * from '#nitro/Scanner'
@@ -18,11 +18,21 @@ export declare class ScannerView extends View {
   scanning: boolean
   /** The camera's light. Ignored by cameras without one. */
   torch: boolean
-  /** Called when the camera starts, saying whether it has a light. */
-  onReady: ((hasTorch: boolean) => void) | undefined
+  /** From 1, the main lens as it is, to the camera's `maxZoom`. */
+  zoom: number
+  /** From -1, the darkest picture the camera can be asked for, to 1. 0 leaves it to the camera. */
+  brightness: number
+  /** Only codes inside this view are read, and the light is measured there. The whole preview when unset. */
+  aim: View | undefined
+  /** Called when the camera starts. */
+  onReady: ((abilities: CameraAbilities) => void) | undefined
+  /** Called while a pinch on the preview changes the zoom. */
+  onZoom: ((zoom: number) => void) | undefined
   /** The codes in one frame. Not called for frames without any. */
   onCodes: ((codes: ScannedCode[]) => void) | undefined
   onError: ((error: ScannerError) => void) | undefined
+  /** Focuses and measures the light again, inside `aim`. A tap on the preview does it at that point. */
+  focus(): void
 }
 
 /** What a scanner app needs from the system besides the camera view. */

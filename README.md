@@ -7,9 +7,9 @@ e vê o que está escrito no código. Daí escolhe: copiar, compartilhar ou abri
 
 | Aponte | Confira antes de abrir | Leia código de barras |
 |:---:|:---:|:---:|
-| <img src="docs/prints/camera.png" width="250" alt="Câmera em tela cheia com um QR code dentro da moldura e o botão Galeria embaixo"> | <img src="docs/prints/link.png" width="250" alt="Resultado de um QR code: o endereço inteiro e os botões Abrir link, Copiar, Compartilhar e Ler outro"> | <img src="docs/prints/ean.png" width="250" alt="Resultado de um código de barras EAN-13: o número e os botões Copiar, Compartilhar e Ler outro"> |
+| <img src="docs/prints/camera.png" width="250" alt="Câmera em tela cheia com um QR code dentro do quadro, a barra da pausa até a próxima leitura, o ajuste de brilho e os botões Galeria e Ler agora"> | <img src="docs/prints/link.png" width="250" alt="Resultado de um QR code: o endereço inteiro e os botões Abrir link, Copiar, Compartilhar e Ler outro"> | <img src="docs/prints/ean.png" width="250" alt="Resultado de um código de barras EAN-13: o número e os botões Copiar, Compartilhar e Ler outro"> |
 
-<sub>Prints do app no emulador Android, com uma imagem de teste no lugar da câmera.</sub>
+<sub>Prints do app no emulador Android, com uma imagem de teste no lugar da câmera. O zoom e a lanterna só aparecem em aparelhos que os têm.</sub>
 
 ## Para que serve
 
@@ -17,6 +17,7 @@ e vê o que está escrito no código. Daí escolhe: copiar, compartilhar ou abri
 - **Copiar o número de um produto ou boleto** sem digitar. No boleto, o Puçá mostra os 44 dígitos do código de barras, não a linha digitável.
 - **Ler um código que já está no celular**, como um print ou uma foto recebida, pela galeria.
 - **Escolher entre vários códigos** quando a imagem tem mais de um.
+- **Ler um código pequeno ou uma tela brilhante**, com zoom e ajuste de brilho.
 
 ## O que ele resolve
 
@@ -25,6 +26,7 @@ site sem você ver o endereço. O Puçá faz só a leitura:
 
 - **Nada sai do aparelho.** A imagem e o resultado são processados nele. Não há conta, anúncio nem telemetria.
 - **Nenhum link abre sozinho.** O endereço aparece inteiro, e só `http` e `https` ganham o botão de abrir.
+- **Só lê o que está no quadro.** Um código ao lado não entra por engano.
 - **Código de barras é conferido.** Na câmera, o número só aparece quando duas leituras seguidas concordam, porque um quadro borrado pode dar um número errado.
 
 Formatos: QR Code, Data Matrix, Aztec, PDF417, EAN, UPC, Code 128, Code 39, Code 93, Codabar, ITF e
@@ -60,10 +62,9 @@ Feito com [NitroUI](https://nitro-ui.com).
 
 ## Estado
 
-- Android: testado em emulador (API 35); instala e abre num Poco (Android 15).
-- iOS: compila para aparelho e foi testado no simulador (iOS 27), que não tem câmera: só a leitura por imagem.
-- Câmera física (foco, pouca luz, lanterna), nos dois sistemas: **ainda não testada**.
-- Boleto de 44 dígitos: testado pela galeria; pela câmera, ainda não.
+- Leitura pela câmera testada num Poco (Android 15) e num iPhone 14, com códigos mostrados numa tela.
+- Quadro, pausa, brilho e "Ler agora": testados no emulador Android. Zoom, brilho e quadro em aparelho: **ainda não testados**.
+- Boleto em papel, pouca luz e lanterna: **ainda não testados**.
 
 ## Licença
 

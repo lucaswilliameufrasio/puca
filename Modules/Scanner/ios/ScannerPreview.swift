@@ -9,12 +9,27 @@ final class ScannerPreview: UIView {
   var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
   var onWindowChange: ((Bool) -> Void)?
   var onLayout: (() -> Void)?
+  var onTap: ((CGPoint) -> Void)?
+  /// How much a pinch grew since the last call.
+  var onPinch: ((Double) -> Void)?
 
   override init(frame: CGRect) {
     super.init(frame: frame)
     previewLayer.videoGravity = .resizeAspectFill
     backgroundColor = .black
     clipsToBounds = true
+    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+    addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched)))
+  }
+
+  @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+    onTap?(gesture.location(in: self))
+  }
+
+  @objc private func pinched(_ gesture: UIPinchGestureRecognizer) {
+    guard gesture.state == .changed else { return }
+    onPinch?(gesture.scale)
+    gesture.scale = 1
   }
 
   required init?(coder: NSCoder) {
