@@ -1,3 +1,4 @@
+internal import AVFoundation
 internal import NitroModules
 internal import NitroUIRenderer
 internal import UIKit

@@ -29,8 +29,8 @@ final class HybridScanner: HybridScannerSpec {
     if let permissionRequest { return permissionRequest }
     let promise = Promise___Scanner__CameraPermission.pending()
     permissionRequest = promise
-    AVCaptureDevice.requestAccess(for: .video) { _ in
-      DispatchQueue.main.async { [weak self] in
+    AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
+      DispatchQueue.main.async {
         self?.permissionRequest = nil
         promise.resolve(result: Self.permission)
       }
