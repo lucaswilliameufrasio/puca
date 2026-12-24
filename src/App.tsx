@@ -24,7 +24,7 @@ import { color } from './theme'
 
 const NOTE_MS = 3500
 /** From closing a result to reading by itself again: time to move to another code. */
-const COOLDOWN_MS = 3000
+const COOLDOWN_MS = 2000
 /** How long "read now" looks before saying it found nothing. */
 const SEARCH_MS = 3000
 
@@ -196,19 +196,26 @@ export function App() {
         isUserInteractionEnabled={codes === null && !live}
         layout={{
           flex: 1,
-          paddingTop: safeArea.top + 24,
-          paddingHorizontal: 24,
+          paddingTop: safeArea.top + 12,
+          paddingHorizontal: 12,
           alignItems: 'center',
           justifyContent: 'center',
           gap: 16,
         }}
       >
         {live ? (
+          // The dark line keeps the white one visible over a white page.
           <View
-            ref={setFrame}
-            layout={{ width: '100%', maxWidth: 360, height: 240, borderWidth: 2 }}
-            style={{ borderColor: color.white, cornerRadius: 28 }}
-          />
+            layout={{ width: '100%', maxWidth: 480, flex: 1, borderWidth: 2 }}
+            style={{ borderColor: color.veil, cornerRadius: 30 }}
+          >
+            <View
+              ref={setFrame}
+              // Tall, so a boleto fits with the phone turned.
+              layout={{ flex: 1, borderWidth: 2 }}
+              style={{ borderColor: color.white, cornerRadius: 28 }}
+            />
+          </View>
         ) : (
           <Trouble permission={permission} problem={problem} onAllow={askForCamera} onRetry={retry} />
         )}
@@ -230,7 +237,7 @@ export function App() {
       </View>
 
       <View
-        style={{ opacity: codes === null ? 1 : 0 }}
+        style={{ opacity: codes === null ? 1 : 0, background: color.veil }}
         isUserInteractionEnabled={codes === null}
         layout={{ paddingTop: 16, paddingBottom: safeArea.bottom + 24, alignItems: 'center', gap: 20 }}
       >

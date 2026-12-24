@@ -1,0 +1,63 @@
+package com.margelo.nitro.app.scanner
+
+import androidx.camera.core.ImageProxy
+
+/**
+ * Finds how much darker the picture must be for the aim not to be washed out.
+ * Some cameras expose for the whole scene whatever area they are told to measure,
+ * and a lit screen then turns white. Used by the analysis thread only.
+ */
+internal class GlareGuard {
+  /** In exposure stops, from 0 down to `DARKEST`. */
+  var stops = 0f
+    private set
+  private var nextCheck = 0L
+
+  /** Checks the frame's crop. True when `stops` changed. */
+  fun check(image: ImageProxy, now: Long): Boolean {
+    if (now < nextCheck) return false
+    nextCheck = now + INTERVAL_MS
+    val next = next(stops, histogram(image))
+    if (next == stops) return false
+    stops = next
+    return true
+  }
+
+  private fun histogram(image: ImageProxy): IntArray {
+    val counts = IntArray(256)
+    val plane = image.planes[0]
+    val crop = image.cropRect
+    for (y in crop.top until crop.bottom step SAMPLE) {
+      for (x in crop.left until crop.right step SAMPLE) {
+        counts[plane.buffer.get(y * plane.rowStride + x * plane.pixelStride).toInt() and 0xff]++
+      }
+    }
+    return counts
+  }
+
+  private fun next(stops: Float, counts: IntArray): Float {
+    val total = counts.sum()
+    if (total == 0) return stops
+    val white = (WHITE..255).sumOf { counts[it] }
+    val light = (LIGHT..255).sumOf { counts[it] }
+    return when {
+      white > total * GLARE -> (stops - STEP_DOWN).coerceAtLeast(DARKEST)
+      // Well below white, so going back up doesn't bring the glare back.
+      light < total * GLARE -> (stops + STEP_UP).coerceAtMost(0f)
+      else -> stops
+    }
+  }
+
+  private companion object {
+    /** The camera takes a few frames to follow a change. */
+    const val INTERVAL_MS = 250L
+    const val SAMPLE = 12
+    /** Many cameras send video levels, where pure white is 235 and not 255. */
+    const val WHITE = 230
+    const val LIGHT = 180
+    const val GLARE = 0.03
+    const val STEP_DOWN = 0.5f
+    const val STEP_UP = 0.25f
+    const val DARKEST = -3f
+  }
+}
