@@ -2,6 +2,7 @@ package com.margelo.nitro.app.scanner
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.camera.core.Camera
@@ -12,6 +13,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -63,12 +65,16 @@ internal class ScannerCamera(
     }
 
   /** From -1 to 1, over all the camera's exposure compensation. */
+  @Volatile
   var brightness = 0.0
     set(value) {
       if (field == value) return
       field = value
       applyBrightness()
     }
+
+  /** What `GlareGuard` asked for; `brightness` adds to it. */
+  private var glareStops = 0f
 
   val aim = AimTracker(previewView) { measureLightOnAim() }
   private val backToAim = Runnable { measureLightOnAim() }
@@ -141,10 +147,12 @@ internal class ScannerCamera(
       return
     }
     val worker = Executors.newSingleThreadExecutor().also { this.worker = it }
-    // Long barcodes, such as a boleto's, need more than the default 640x480.
+    // A boleto's barcode has about 400 bars and spaces, and a tall screen shows less
+    // than half of the frame's short side. 16:9 loses nothing the screen shows.
     val resolution = ResolutionSelector.Builder()
+      .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
       .setResolutionStrategy(
-        ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+        ResolutionStrategy(Size(2560, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
       )
       .build()
     val analysis = ImageAnalysis.Builder()
@@ -153,7 +161,9 @@ internal class ScannerCamera(
       .build()
       .also { this.analysis = it }
     val reader = CodeReader()
-    analysis.setAnalyzer(worker) { image -> analyze(reader, image) }
+    val glare = GlareGuard()
+    glareStops = 0f
+    analysis.setAnalyzer(worker) { image -> analyze(reader, glare, image) }
     preview.surfaceProvider = previewView.surfaceProvider
 
     // Crops the frames to what the person sees, so a code off screen isn't read.
@@ -224,15 +234,24 @@ internal class ScannerCamera(
     val state = camera.cameraInfo.exposureState
     if (!state.isExposureCompensationSupported) return
     val range = state.exposureCompensationRange
-    val index = if (brightness < 0) -brightness * range.lower else brightness * range.upper
+    val asked = if (brightness < 0) -brightness * range.lower else brightness * range.upper
+    val index = asked + glareStops / state.exposureCompensationStep.toDouble()
     camera.cameraControl.setExposureCompensationIndex(index.roundToInt().coerceIn(range.lower, range.upper))
   }
 
-  private fun analyze(reader: CodeReader, image: ImageProxy) {
+  private fun analyze(reader: CodeReader, glare: GlareGuard, image: ImageProxy) {
     val codes = image.use {
+      aim.area?.let(it::cropTo)
+      // Once the person sets the brightness, it stays where they put it.
+      if (brightness == 0.0 && glare.check(it, SystemClock.elapsedRealtime())) {
+        val stops = glare.stops
+        mainExecutor.execute {
+          glareStops = stops
+          applyBrightness()
+        }
+      }
       if (!scanning) return
       try {
-        aim.area?.let(it::cropTo)
         reader.read(it)
       } catch (error: RuntimeException) {
         // One unreadable frame; the next one gets its own chance.

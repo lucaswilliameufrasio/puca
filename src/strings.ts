@@ -1,5 +1,5 @@
 const pt = {
-  hint: 'Deixe o código dentro do quadro',
+  hint: 'Deixe o código dentro do quadro. Se for comprido, gire o celular',
   cooldown: 'Pausa até a próxima leitura',
   readNow: 'Ler agora',
   searching: 'Procurando um código…',
@@ -36,7 +36,7 @@ const pt = {
 }
 
 const en: typeof pt = {
-  hint: 'Keep the code inside the frame',
+  hint: 'Keep the code inside the frame. If it is long, turn the phone',
   cooldown: 'Pause until the next read',
   readNow: 'Read now',
   searching: 'Looking for a code…',
