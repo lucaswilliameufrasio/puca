@@ -15,8 +15,11 @@ private constructor(
 ) : HybridScannerViewSpec(), NativeView, ViewOperations by nativeState {
   private val camera = ScannerCamera(
     container.previewView,
+    container.mark,
     onReady = { abilities -> onReady?.invoke(abilities) },
     onCodes = { codes -> onCodes?.invoke(codes) },
+    onHold = { hold -> onHold?.invoke(hold) },
+    onBrightness = { brightness -> onBrightness?.invoke(brightness) },
     onError = { error -> onError?.invoke(error) },
   )
 
@@ -52,13 +55,18 @@ private constructor(
 
   override var onReady: Callback<(abilities: CameraAbilities) -> Unit>? = null
   override var onZoom: Callback<(zoom: Double) -> Unit>? = null
+  override var onBrightness: Callback<(brightness: Double) -> Unit>? = null
+  override var onHold: Callback<(hold: FocusHold) -> Unit>? = null
   override var onCodes: Callback<(codes: Array<ScannedCode>) -> Unit>? = null
   override var onError: Callback<(error: ScannerError) -> Unit>? = null
 
   init {
     nativeState.bind(this)
     container.onWindowChange = { inWindow -> if (inWindow) camera.start() else camera.stop() }
-    container.onTap = camera::focusAt
+    container.onTap = { x, y -> camera.holdAt(x, y, lock = false) }
+    container.onLongPress = { x, y -> camera.holdAt(x, y, lock = true) }
+    // Half the height goes from the middle to one end.
+    container.onDrag = { up -> camera.dragBrightness(up * 2) }
     container.onPinch = { factor ->
       val zoom = camera.clampZoom(camera.zoom * factor)
       camera.zoom = zoom

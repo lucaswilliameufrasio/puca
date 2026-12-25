@@ -2,6 +2,7 @@ package com.margelo.nitro.app.scanner
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.PointF
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
@@ -33,8 +34,11 @@ import kotlin.math.roundToInt
  */
 internal class ScannerCamera(
   private val previewView: PreviewView,
+  private val mark: FocusMark,
   private val onReady: (CameraAbilities) -> Unit,
   private val onCodes: (Array<ScannedCode>) -> Unit,
+  private val onHold: (FocusHold) -> Unit,
+  private val onBrightness: (Double) -> Unit,
   private val onError: (ScannerError) -> Unit,
 ) {
   private val mainExecutor = ContextCompat.getMainExecutor(previewView.context)
@@ -70,13 +74,29 @@ internal class ScannerCamera(
     set(value) {
       if (field == value) return
       field = value
+      brightnessToKeep = value
       applyBrightness()
     }
+
+  /** What `brightness` goes back to when the area is let go: a drag only lasts while it is held. */
+  private var brightnessToKeep = 0.0
+
+  /** The area the person chose, in the view's pixels. */
+  private var held: PointF? = null
+  private var hold = FocusHold.NONE
+
+  /** Read by the analysis thread. */
+  @Volatile
+  private var sceneWatch: SceneWatch? = null
+  private val watchScene = Runnable { sceneWatch = SceneWatch() }
 
   /** What `GlareGuard` asked for; `brightness` adds to it. */
   private var glareStops = 0f
 
-  val aim = AimTracker(previewView) { measureLightOnAim() }
+  val aim = AimTracker(previewView) {
+    // The phone turned, or the screen changed: the held point is over something else now.
+    if (held != null) release() else measureLightOnAim()
+  }
   private val backToAim = Runnable { measureLightOnAim() }
 
   private val stateObserver = Observer<CameraState> { state ->
@@ -112,6 +132,7 @@ internal class ScannerCamera(
   fun stop() {
     if (!active) return
     active = false
+    release()
     aim.stop()
     previewView.removeCallbacks(backToAim)
     camera?.cameraInfo?.cameraState?.removeObserver(stateObserver)
@@ -190,13 +211,80 @@ internal class ScannerCamera(
     return zoom.coerceIn(1f, minOf(most, MAX_ZOOM).coerceAtLeast(1f))
   }
 
+  /** Focuses again on the held area, or else in the middle of the aim. */
   fun focusOnAim() {
+    held?.let { return focusOn(it) }
     val area = aim.area ?: return focusAt(previewView.width / 2f, previewView.height / 2f)
     focusAt(area.centerX() * previewView.width, area.centerY() * previewView.height)
   }
 
+  /**
+   * Keeps the focus and the light on a point, until the camera points at
+   * something else or, with `lock`, until another tap.
+   */
+  fun holdAt(x: Float, y: Float, lock: Boolean) {
+    if (camera == null) return
+    dragTo(brightnessToKeep)
+    val point = PointF(x, y)
+    held = point
+    previewView.removeCallbacks(backToAim)
+    focusOn(point)
+    mark.brightness = brightness.toFloat()
+    mark.show(x, y, lock)
+    setHold(if (lock) FocusHold.LOCKED else FocusHold.HELD)
+    watchSceneSoon()
+  }
+
+  /** Changes the brightness by a share of the whole range, while an area is held. */
+  fun dragBrightness(change: Float) {
+    if (held != null) dragTo((brightness + change).coerceIn(-1.0, 1.0))
+  }
+
+  private fun dragTo(value: Double) {
+    if (value == brightness) return
+    val keep = brightnessToKeep
+    brightness = value
+    brightnessToKeep = keep
+    onBrightness(value)
+  }
+
+  /** Back to following the aim. */
+  private fun release() {
+    if (held == null) return
+    held = null
+    sceneWatch = null
+    previewView.removeCallbacks(watchScene)
+    mark.hide()
+    dragTo(brightnessToKeep)
+    setHold(FocusHold.NONE)
+    camera?.cameraControl?.cancelFocusAndMetering()
+    measureLightOnAim()
+  }
+
+  private fun setHold(value: FocusHold) {
+    if (hold == value) return
+    hold = value
+    onHold(value)
+  }
+
+  /** The scene to compare with is taken once the camera has settled on the new light. */
+  private fun watchSceneSoon() {
+    sceneWatch = null
+    previewView.removeCallbacks(watchScene)
+    if (hold == FocusHold.HELD) previewView.postDelayed(watchScene, SETTLE_MS)
+  }
+
+  private fun focusOn(point: PointF) {
+    val spot = previewView.meteringPointFactory.createPoint(point.x, point.y)
+    measure(
+      FocusMeteringAction.Builder(spot, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+        .disableAutoCancel()
+        .build()
+    )
+  }
+
   /** Focuses once and measures the light there, then goes back to following the aim. */
-  fun focusAt(x: Float, y: Float) {
+  private fun focusAt(x: Float, y: Float) {
     val point = previewView.meteringPointFactory.createPoint(x, y)
     measure(
       FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
@@ -237,10 +325,17 @@ internal class ScannerCamera(
     val asked = if (brightness < 0) -brightness * range.lower else brightness * range.upper
     val index = asked + glareStops / state.exposureCompensationStep.toDouble()
     camera.cameraControl.setExposureCompensationIndex(index.roundToInt().coerceIn(range.lower, range.upper))
+    mark.brightness = brightness.toFloat()
+    watchSceneSoon()
   }
 
   private fun analyze(reader: CodeReader, glare: GlareGuard, image: ImageProxy) {
     val codes = image.use {
+      val watch = sceneWatch
+      if (watch != null && watch.changed(it)) {
+        // Not if another area was chosen meanwhile.
+        mainExecutor.execute { if (sceneWatch === watch) release() }
+      }
       aim.area?.let(it::cropTo)
       // Once the person sets the brightness, it stays where they put it.
       if (brightness == 0.0 && glare.check(it, SystemClock.elapsedRealtime())) {
@@ -271,6 +366,7 @@ internal class ScannerCamera(
   private companion object {
     const val MAX_ZOOM = 8f
     const val FOCUS_MS = 3000L
+    const val SETTLE_MS = 700L
     /** Side of the light-measuring area, as a fraction of the picture. */
     const val AIM_SIZE = 0.3f
   }

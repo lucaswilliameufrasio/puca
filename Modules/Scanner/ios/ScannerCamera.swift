@@ -22,20 +22,25 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
   var isAimedAt: ((AVMetadataObject) -> Bool)?
   var onCodes: (([ScannedCode]) -> Void)?
   var onError: ((ScannerError) -> Void)?
-  private var observer: (any NSObjectProtocol)?
+  /// The camera points at something else since `watchScene(true)`.
+  var onSceneChange: (() -> Void)?
+  private var observers: [any NSObjectProtocol] = []
 
   override init() {
     super.init()
-    observer = NotificationCenter.default.addObserver(
+    observers.append(NotificationCenter.default.addObserver(
       forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main
     ) { [weak self] notification in
       let error = notification.userInfo?[AVCaptureSessionErrorKey] as? NSError
       self?.onError?(ScannerError(code: .failed, message: error?.localizedDescription ?? "The camera stopped."))
-    }
+    })
+    observers.append(NotificationCenter.default.addObserver(
+      forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.onSceneChange?() })
   }
 
   deinit {
-    if let observer { NotificationCenter.default.removeObserver(observer) }
+    observers.forEach(NotificationCenter.default.removeObserver)
     let session = session
     queue.async { session.stopRunning() }
   }
@@ -76,6 +81,12 @@ final class ScannerCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     queue.async { [weak self] in
       self?.brightness = brightness
       self?.applyBrightness()
+    }
+  }
+
+  func watchScene(_ on: Bool) {
+    queue.async { [weak self] in
+      self?.change { $0.isSubjectAreaChangeMonitoringEnabled = on }
     }
   }
 

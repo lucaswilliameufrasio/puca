@@ -10,8 +10,13 @@ final class ScannerPreview: UIView {
   var onWindowChange: ((Bool) -> Void)?
   var onLayout: (() -> Void)?
   var onTap: ((CGPoint) -> Void)?
+  var onLongPress: ((CGPoint) -> Void)?
+  /// How far a finger moved up since the last call, as a fraction of the height.
+  var onDrag: ((Double) -> Void)?
   /// How much a pinch grew since the last call.
   var onPinch: ((Double) -> Void)?
+
+  let mark = FocusMark(frame: .zero)
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -20,10 +25,28 @@ final class ScannerPreview: UIView {
     clipsToBounds = true
     addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
     addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched)))
+    addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed)))
+    let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+    // Two fingers are a pinch.
+    drag.maximumNumberOfTouches = 1
+    addGestureRecognizer(drag)
+    addSubview(mark)
   }
 
   @objc private func tapped(_ gesture: UITapGestureRecognizer) {
     onTap?(gesture.location(in: self))
+  }
+
+  @objc private func longPressed(_ gesture: UILongPressGestureRecognizer) {
+    guard gesture.state == .began else { return }
+    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    onLongPress?(gesture.location(in: self))
+  }
+
+  @objc private func dragged(_ gesture: UIPanGestureRecognizer) {
+    guard gesture.state == .changed, bounds.height > 0 else { return }
+    onDrag?(-gesture.translation(in: self).y / bounds.height)
+    gesture.setTranslation(.zero, in: self)
   }
 
   @objc private func pinched(_ gesture: UIPinchGestureRecognizer) {
@@ -43,6 +66,7 @@ final class ScannerPreview: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    mark.frame = bounds
     defer { onLayout?() }
     guard let connection = previewLayer.connection else { return }
     let orientation = window?.windowScene?.interfaceOrientation ?? .portrait

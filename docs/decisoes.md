@@ -27,7 +27,16 @@ Pedidos depois do primeiro teste em aparelho: o Poco estourava a luz e o boleto 
 - O quadro ocupa quase a tela toda: um boleto só cabe, com barras largas o bastante, ao longo do lado maior. A análise no Android usa 16:9 e até 2560x1440.
 - O brilho vai de −4 a +4 e usa a compensação de exposição da câmera: toda a faixa no Android, 3 pontos para cada lado no iOS.
 - O zoom vai até 8×, por pinça ou botões. 1× é a lente principal.
-- Tocar na imagem foca e mede a luz ali por 3 s; "Ler agora" faz isso no quadro.
+- "Ler agora" foca e mede a luz no meio do quadro por 3 s.
+
+## Área presa (2026-12-25)
+
+Tocar focava por 3 s e voltava sozinho, sem nada na tela mostrando. Agora segue os gestos da câmera do iPhone, trazidos do Pocket Go.
+
+- Tocar prende o foco e a luz naquele ponto até a câmera apontar para outra cena. O toque longo prende até outro toque. Com uma área presa, "Ler agora" foca nela.
+- O iOS avisa quando a cena muda. No Android, o app compara a luz numa grade de 8×8, sem contar mudanças de brilho iguais na imagem toda.
+- Arrastar muda o mesmo brilho dos botões, mas só enquanto a área está presa. Depois volta ao valor escolhido nos botões, para o próximo código não sair escuro.
+- O quadrado e o sol são amarelos, como no iPhone. É a única cor fora do preto e branco, e só aparece com uma área presa.
 
 ## Visual
 

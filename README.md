@@ -17,7 +17,7 @@ e vê o que está escrito no código. Daí escolhe: copiar, compartilhar ou abri
 - **Copiar o número de um produto ou boleto** sem digitar. No boleto, o Puçá mostra os 44 dígitos do código de barras, não a linha digitável.
 - **Ler um código que já está no celular**, como um print ou uma foto recebida, pela galeria.
 - **Escolher entre vários códigos** quando a imagem tem mais de um.
-- **Ler um código pequeno ou uma tela brilhante**, com zoom e ajuste de brilho.
+- **Ler um código pequeno ou uma tela brilhante**, com zoom e ajuste de brilho. Toque no código para focar nele, arraste para clarear ou escurecer e segure para travar.
 
 ## O que ele resolve
 
@@ -64,6 +64,7 @@ Feito com [NitroUI](https://nitro-ui.com).
 
 - Leitura pela câmera testada num Poco (Android 15) e num iPhone 14, com códigos mostrados numa tela.
 - Quadro, pausa, "Ler agora" e correção automática de luz estourada: testados no emulador Android. A correção de luz, só no Android, e o zoom em aparelho: **ainda não confirmados**.
+- Foco preso com um toque, brilho por arraste e trava com toque longo: testados no emulador Android. Em aparelho e no iPhone: **ainda não confirmados**.
 - Boleto de 44 dígitos no quadro novo, boleto em papel, pouca luz e lanterna: **ainda não testados**.
 
 ## Licença
