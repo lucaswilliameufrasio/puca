@@ -5,6 +5,7 @@ import {
   ScannerView,
   type CameraAbilities,
   type CameraPermission,
+  type FocusHold,
   type ScannedCode,
   type ScannerErrorCode,
   type ScannerViewRef,
@@ -38,8 +39,11 @@ export function App() {
   const camera = useRef<ScannerViewRef>(null)
   const [frame, setFrame] = useState<ViewRef | null>(null)
   const [zoom, setZoom] = useState(1)
+  /** Chosen with the buttons. A drag changes only what is shown, and ends with the held area. */
   const [brightness, setBrightness] = useState(0)
+  const [shownBrightness, setShownBrightness] = useState(0)
   const [phase, setPhase] = useState<'watching' | 'cooldown' | 'searching'>('watching')
+  const [hold, setHold] = useState<FocusHold>('none')
   const [torch, setTorch] = useState(false)
   const [codes, setCodes] = useState<ScannedCode[] | null>(null)
   const [readingImage, setReadingImage] = useState(false)
@@ -69,6 +73,12 @@ export function App() {
     const timer = setTimeout(() => setNote(null), NOTE_MS)
     return () => clearTimeout(timer)
   }, [note])
+
+  useEffect(() => {
+    if (hold !== 'none') {
+      scanner.announce(hold === 'locked' ? t.locked : t.held)
+    }
+  }, [hold])
 
   useEffect(() => {
     if (phase === 'watching') {
@@ -145,6 +155,16 @@ export function App() {
     }
   }
 
+  function changeBrightness(direction: 1 | -1) {
+    const next = stepBrightness(shownBrightness, direction)
+    setBrightness(next)
+    setShownBrightness(next)
+    // After a drag, `next` can equal the prop as it was, and React would skip it.
+    if (camera.current !== null) {
+      camera.current.brightness = next
+    }
+  }
+
   function retry() {
     setProblem(null)
     setAttempt((previous) => previous + 1)
@@ -161,6 +181,10 @@ export function App() {
     message = t.cooldown
   } else if (phase === 'searching') {
     message = t.searching
+  } else if (hold === 'locked') {
+    message = t.locked
+  } else if (hold === 'held') {
+    message = t.held
   }
 
   return (
@@ -177,9 +201,13 @@ export function App() {
           aim={frame}
           onReady={setAbilities}
           onZoom={setZoom}
+          onBrightness={setShownBrightness}
+          onHold={setHold}
           onCodes={onFrame}
           onError={(error) => {
             setAbilities(null)
+            setHold('none')
+            setShownBrightness(brightness)
             setTorch(false)
             if (error.code === 'permission') {
               setPermission(scanner.getPermission())
@@ -192,7 +220,7 @@ export function App() {
 
       <View
         style={{ opacity: codes === null ? 1 : 0 }}
-        // Touches go through to the camera, for a pinch or a tap.
+        // Touches go through to the camera, for a pinch, a tap or a drag.
         isUserInteractionEnabled={codes === null && !live}
         layout={{
           flex: 1,
@@ -258,9 +286,9 @@ export function App() {
             {abilities.canSetBrightness ? (
               <Stepper
                 label={t.brightness}
-                value={brightnessLabel(brightness)}
-                less={{ label: t.darker, enabled: brightness > -1, run: () => setBrightness(stepBrightness(brightness, -1)) }}
-                more={{ label: t.brighter, enabled: brightness < 1, run: () => setBrightness(stepBrightness(brightness, 1)) }}
+                value={brightnessLabel(shownBrightness)}
+                less={{ label: t.darker, enabled: shownBrightness > -1, run: () => changeBrightness(-1) }}
+                more={{ label: t.brighter, enabled: shownBrightness < 1, run: () => changeBrightness(1) }}
               />
             ) : null}
           </View>

@@ -1,6 +1,6 @@
 import { registerView, viewPropsSetters, type SharedViewProps, type ViewRef } from 'nitro-ui-renderer'
 import { ScannerView as NativeScannerView } from './Scanner.nitro'
-import type { CameraAbilities, ScannedCode, ScannerError } from './types'
+import type { CameraAbilities, FocusHold, ScannedCode, ScannerError } from './types'
 
 export interface ScannerViewProps extends Omit<SharedViewProps, 'children'> {
   /** Reads frames while true. Default true. */
@@ -14,6 +14,8 @@ export interface ScannerViewProps extends Omit<SharedViewProps, 'children'> {
   aim?: ViewRef | null
   onReady?: (abilities: CameraAbilities) => void
   onZoom?: (zoom: number) => void
+  onBrightness?: (brightness: number) => void
+  onHold?: (hold: FocusHold) => void
   onCodes?: (codes: ScannedCode[]) => void
   onError?: (error: ScannerError) => void
 }
@@ -44,6 +46,12 @@ export const ScannerView = registerView('PucaScannerView', () => new NativeScann
   },
   onZoom: (view, onZoom) => {
     view.onZoom = onZoom
+  },
+  onBrightness: (view, onBrightness) => {
+    view.onBrightness = onBrightness
+  },
+  onHold: (view, onHold) => {
+    view.onHold = onHold
   },
   onReady: (view, onReady) => {
     view.onReady = onReady

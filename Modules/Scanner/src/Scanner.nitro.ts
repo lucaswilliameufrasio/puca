@@ -1,6 +1,6 @@
 import { Android, iOS, type HybridObject } from 'nitro-core'
 import type { View } from 'nitro-ui-renderer/hybrids'
-import type { CameraAbilities, CameraPermission, ImageScan, ScannedCode, ScannerError } from './types'
+import type { CameraAbilities, CameraPermission, FocusHold, ImageScan, ScannedCode, ScannerError } from './types'
 
 export * from '#nitro/ScannerView'
 export * from '#nitro/Scanner'
@@ -20,7 +20,7 @@ export declare class ScannerView extends View {
   torch: boolean
   /** From 1, the main lens as it is, to the camera's `maxZoom`. */
   zoom: number
-  /** From -1, the darkest picture the camera can be asked for, to 1. 0 leaves it to the camera. */
+  /** From -1, the darkest picture the camera can be asked for, to 1. 0 leaves it to the camera. A drag changes it until the area is let go. */
   brightness: number
   /** Only codes inside this view are read, and the light is measured there. The whole preview when unset. */
   aim: View | undefined
@@ -28,10 +28,17 @@ export declare class ScannerView extends View {
   onReady: ((abilities: CameraAbilities) => void) | undefined
   /** Called while a pinch on the preview changes the zoom. */
   onZoom: ((zoom: number) => void) | undefined
+  /**
+   * Called while a drag changes the brightness, and when it goes back as the area is let go.
+   * To show, not to set again: a value set here is what the camera goes back to.
+   */
+  onBrightness: ((brightness: number) => void) | undefined
+  /** Called when the person chooses an area with a tap or a long press, and when it is let go. */
+  onHold: ((hold: FocusHold) => void) | undefined
   /** The codes in one frame. Not called for frames without any. */
   onCodes: ((codes: ScannedCode[]) => void) | undefined
   onError: ((error: ScannerError) => void) | undefined
-  /** Focuses and measures the light again, inside `aim`. A tap on the preview does it at that point. */
+  /** Focuses and measures the light again, on the held area or else inside `aim`. */
   focus(): void
 }
 

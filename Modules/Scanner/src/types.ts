@@ -29,6 +29,14 @@ export interface ScannerError {
 /** `blocked` can only be changed in the system Settings. */
 export type CameraPermission = 'granted' | 'undetermined' | 'denied' | 'blocked'
 
+/**
+ * Whether the person chose an area for the focus and the light.
+ * - `none`: the camera follows the aim.
+ * - `held`: until the camera points at something else.
+ * - `locked`: until another tap.
+ */
+export type FocusHold = 'none' | 'held' | 'locked'
+
 export interface ImageScan {
   cancelled: boolean
   codes: ScannedCode[]
