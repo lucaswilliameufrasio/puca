@@ -33,6 +33,6 @@ Pedidos depois do primeiro teste em aparelho: o Poco estourava a luz e o boleto 
 
 Direção "Câmera cheia", escolhida pelo usuário a partir das telas de leitura do Telegram e do Phantom: câmera em tela cheia, preto e branco, moldura fina, galeria e lanterna ao alcance do polegar, resultado numa folha.
 
-## TixGate
+## App de portaria
 
-O módulo pode servir ao TixGate, mas o leitor atual em Flutter só sai depois de provado na portaria: pouca luz, tela com brilho baixo e leitura rápida em sequência.
+O módulo pode servir a um app de portaria, mas o leitor atual dele em Flutter só sai depois de provado na portaria: pouca luz, tela com brilho baixo e leitura rápida em sequência.
