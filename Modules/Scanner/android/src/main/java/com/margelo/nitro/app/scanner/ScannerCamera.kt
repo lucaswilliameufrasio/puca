@@ -90,6 +90,9 @@ internal class ScannerCamera(
   private var sceneWatch: SceneWatch? = null
   private val watchScene = Runnable { sceneWatch = SceneWatch() }
 
+  /** When the last frame was done with, on the analysis thread. */
+  private var lastFrame = 0L
+
   /** What `GlareGuard` asked for; `brightness` adds to it. */
   private var glareStops = 0f
 
@@ -184,6 +187,7 @@ internal class ScannerCamera(
     val reader = CodeReader()
     val glare = GlareGuard()
     glareStops = 0f
+    lastFrame = 0L
     analysis.setAnalyzer(worker) { image -> analyze(reader, glare, image) }
     preview.surfaceProvider = previewView.surfaceProvider
 
@@ -195,8 +199,6 @@ internal class ScannerCamera(
     bound.cameraInfo.cameraState.observeForever(stateObserver)
     applyTorch()
     applyZoom()
-    applyBrightness()
-    measureLightOnAim()
     onReady(
       CameraAbilities(
         bound.cameraInfo.hasFlashUnit(),
@@ -329,7 +331,25 @@ internal class ScannerCamera(
     watchSceneSoon()
   }
 
+  /**
+   * CameraX drops these while no frames are coming: before the first one, and
+   * when the app comes back from the background.
+   */
+  private fun applyLight() {
+    applyBrightness()
+    held?.let(::focusOn) ?: measureLightOnAim()
+  }
+
   private fun analyze(reader: CodeReader, glare: GlareGuard, image: ImageProxy) {
+    if (SystemClock.elapsedRealtime() - lastFrame > RESTART_MS) mainExecutor.execute(::applyLight)
+    try {
+      read(reader, glare, image)
+    } finally {
+      lastFrame = SystemClock.elapsedRealtime()
+    }
+  }
+
+  private fun read(reader: CodeReader, glare: GlareGuard, image: ImageProxy) {
     val codes = image.use {
       val watch = sceneWatch
       if (watch != null && watch.changed(it)) {
@@ -367,6 +387,8 @@ internal class ScannerCamera(
     const val MAX_ZOOM = 8f
     const val FOCUS_MS = 3000L
     const val SETTLE_MS = 700L
+    /** A gap between frames that means the camera stopped and started. */
+    const val RESTART_MS = 500L
     /** Side of the light-measuring area, as a fraction of the picture. */
     const val AIM_SIZE = 0.3f
   }

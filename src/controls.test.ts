@@ -21,5 +21,5 @@ test('labels', () => {
   expect(zoomLabel(1.52, ',')).toBe('1,5×')
   expect(brightnessLabel(0.5)).toBe('+2')
   expect(brightnessLabel(-0.25)).toBe('−1')
-  expect(brightnessLabel(0)).toBe('0')
+  expect(brightnessLabel(0)).toBe('Auto')
 })

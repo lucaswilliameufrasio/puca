@@ -1,5 +1,6 @@
 package com.margelo.nitro.app.scanner
 
+import android.util.Log
 import androidx.camera.core.ImageProxy
 
 /**
@@ -17,7 +18,13 @@ internal class GlareGuard {
   fun check(image: ImageProxy, now: Long): Boolean {
     if (now < nextCheck) return false
     nextCheck = now + INTERVAL_MS
-    val next = next(stops, histogram(image))
+    val counts = histogram(image)
+    val next = next(stops, counts)
+    // Off unless asked for: adb shell setprop log.tag.PucaScanner DEBUG
+    if (Log.isLoggable("PucaScanner", Log.DEBUG)) {
+      val levels = listOf(5, 25, 50, 75, 95, 99).joinToString { "p$it=${percentile(counts, it)}" }
+      Log.d("PucaScanner", "light $levels stops=$stops next=$next")
+    }
     if (next == stops) return false
     stops = next
     return true
@@ -33,6 +40,11 @@ internal class GlareGuard {
       }
     }
     return counts
+  }
+
+  private fun percentile(counts: IntArray, percent: Int): Int {
+    var left = counts.sum() * percent / 100
+    return counts.indices.firstOrNull { left -= counts[it]; left < 0 } ?: 255
   }
 
   private fun next(stops: Float, counts: IntArray): Float {

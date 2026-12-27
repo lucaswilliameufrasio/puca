@@ -19,8 +19,11 @@ export function zoomLabel(zoom: number, decimal: string): string {
   return `${String(Math.round(zoom * 10) / 10).replace('.', decimal)}×`
 }
 
-/** From -4 to +4, as the buttons count it. */
+/** From -4 to +4, as the buttons count it. At 0 the app corrects the light by itself. */
 export function brightnessLabel(brightness: number): string {
   const steps = Math.round(brightness / BRIGHTNESS_STEP)
+  if (steps === 0) {
+    return 'Auto'
+  }
   return steps > 0 ? `+${steps}` : String(steps).replace('-', '−')
 }
