@@ -12,8 +12,9 @@ android {
     applicationId = "com.lucaswilliameufrasio.puca"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // mobile-release sends the build number, and Gradle doesn't apply it here by itself.
+    versionCode = providers.gradleProperty("android.injected.version.code").map { it.toInt() }.getOrElse(1)
+    versionName = "1.0.0"
   }
   signingConfigs {
     getByName("debug") {
@@ -31,8 +32,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-      // Caution! In production, you need to generate your own keystore file.
-      // See https://developer.android.com/studio/publish/app-signing.
+      // Only for local builds: mobile-release injects the real keystore over this one.
       signingConfig = signingConfigs.getByName("debug")
     }
   }

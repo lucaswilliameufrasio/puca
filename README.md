@@ -50,7 +50,28 @@ mise exec -- bun test
 ```
 
 APK de release: `cd android && ANDROID_HOME=~/Android/Sdk mise exec -- ./gradlew :app:assembleRelease`.
-Hoje ele é assinado com a chave de debug; troque antes de publicar.
+Esse APK usa a chave de debug e serve só para testar.
+
+## Publicar
+
+O projeto não guarda chaves. O [mobile-release](https://github.com/lucaswilliameufrasio/mobile-release) lê o
+`release.toml` e coloca a assinatura na hora do build:
+
+```sh
+export MOBILE_RELEASE_IOS_TEAM_ID=...    # só no iOS: o time da Apple que publica
+mobile-release setup -env signed         # pede as chaves e guarda no seu cofre
+mobile-release deploy -env signed -platform android     # APK e AAB assinados em dist/
+mobile-release deploy -env internal -platform android   # teste interno do Google Play
+mobile-release deploy -env internal -platform ios       # TestFlight, precisa de um Mac
+```
+
+A esteira **Release** do GitHub Actions faz o mesmo e só roda quando alguém aciona. Ela lê as chaves dos
+*environments* `signed` e `internal` do repositório, com estes nomes:
+
+- **Android:** `MOBILE_RELEASE_ANDROID_KEYSTORE_BASE64`, `MOBILE_RELEASE_ANDROID_KEYSTORE_PASSWORD`, `MOBILE_RELEASE_ANDROID_KEY_ALIAS`, `MOBILE_RELEASE_ANDROID_KEY_PASSWORD` e, para enviar à loja, `MOBILE_RELEASE_GOOGLE_PLAY_JSON_BASE64`.
+- **iOS:** `MOBILE_RELEASE_APP_STORE_KEY_ID`, `MOBILE_RELEASE_APP_STORE_ISSUER_ID`, `MOBILE_RELEASE_APP_STORE_PRIVATE_KEY_BASE64` e a *variable* `MOBILE_RELEASE_IOS_TEAM_ID`.
+
+O primeiro AAB precisa ser enviado à mão no Play Console: gere com `signed`.
 
 Feito com [NitroUI](https://nitro-ui.com).
 
@@ -67,6 +88,7 @@ Feito com [NitroUI](https://nitro-ui.com).
 - Correção automática de luz estourada, só no Android e com o brilho em "Auto": confirmada num Poco pelos valores da câmera.
 - Quadro e "Ler agora": testados no emulador Android. Zoom em aparelho: **ainda não confirmado**.
 - Foco preso com um toque e brilho por arraste: testados num Poco (Android 15). A trava com toque longo, só no emulador. No iPhone: **ainda não confirmados**.
+- Assinatura no Android: APK e AAB gerados pelo `mobile-release` com uma chave descartável. Assinatura no iOS, envio às lojas e a esteira: **ainda não testados**.
 - Boleto de 44 dígitos: lido num Poco, em tamanho real numa tela. Ampliado num monitor, não cabe no quadro e é preciso afastar o celular. Em papel: **ainda não testado**.
 - Pouca luz e lanterna: **ainda não testadas**.
 

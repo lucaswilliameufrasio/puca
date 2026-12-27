@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente do release.toml
+        type: choice
+        options: [signed, internal]
+        default: signed
+      platform:
+        type: choice
+        options: [android, ios]
+        default: android
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.environment }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    # As chaves ficam no environment do GitHub com o mesmo nome.
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Bun, Node e Java nas versões do mise.toml.
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '4.0.9'
+
+      - name: Install mobile-release
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" mise exec go@1.27.3 -- go install github.com/lucaswilliameufrasio/mobile-release/v2/cmd/mobile-release@12b01065de4aeaa7870eaf6626f095ddf6b581ee # v2.5.0
+
+      - name: Build and publish
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          PLATFORM: ${{ inputs.platform }}
+          MOBILE_RELEASE_ANDROID_KEYSTORE_BASE64: ${{ secrets.MOBILE_RELEASE_ANDROID_KEYSTORE_BASE64 }}
+          MOBILE_RELEASE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MOBILE_RELEASE_ANDROID_KEYSTORE_PASSWORD }}
+          MOBILE_RELEASE_ANDROID_KEY_ALIAS: ${{ secrets.MOBILE_RELEASE_ANDROID_KEY_ALIAS }}
+          MOBILE_RELEASE_ANDROID_KEY_PASSWORD: ${{ secrets.MOBILE_RELEASE_ANDROID_KEY_PASSWORD }}
+          MOBILE_RELEASE_GOOGLE_PLAY_JSON_BASE64: ${{ secrets.MOBILE_RELEASE_GOOGLE_PLAY_JSON_BASE64 }}
+          MOBILE_RELEASE_APP_STORE_KEY_ID: ${{ secrets.MOBILE_RELEASE_APP_STORE_KEY_ID }}
+          MOBILE_RELEASE_APP_STORE_ISSUER_ID: ${{ secrets.MOBILE_RELEASE_APP_STORE_ISSUER_ID }}
+          MOBILE_RELEASE_APP_STORE_PRIVATE_KEY_BASE64: ${{ secrets.MOBILE_RELEASE_APP_STORE_PRIVATE_KEY_BASE64 }}
+          MOBILE_RELEASE_IOS_TEAM_ID: ${{ vars.MOBILE_RELEASE_IOS_TEAM_ID }}
+        run: mise exec -- "$RUNNER_TEMP/bin/mobile-release" deploy -yes -env "$ENVIRONMENT" -platform "$PLATFORM"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.environment == 'signed'
+        with:
+          name: puca-${{ inputs.platform }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

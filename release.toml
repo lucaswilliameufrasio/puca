@@ -1,0 +1,32 @@
+# Configuração do mobile-release. Pode ir para o Git: não tem segredos.
+# Chaves e senhas vêm do `mobile-release setup` ou, na esteira, de variáveis MOBILE_RELEASE_*.
+schema_version = 2
+
+[project]
+type = "native"
+
+[app]
+name = "Puçá"
+id = "puca"
+
+[android]
+package_name = "com.lucaswilliameufrasio.puca"
+
+[ios]
+bundle_id = "com.lucaswilliameufrasio.puca"
+project = "ios/NitroUI.xcodeproj"
+scheme = "NitroUI"
+# O time da Apple vem de MOBILE_RELEASE_IOS_TEAM_ID.
+signing = "automatic"
+
+# O projeto nativo depende do que o NitroUI gera na instalação.
+[prepare]
+all = ["bun install --frozen-lockfile"]
+
+[environments.signed]
+description = "Só gera os pacotes assinados em dist/"
+destinations = ["artifacts"]
+
+[environments.internal]
+description = "Teste interno do Google Play e TestFlight"
+destinations = ["play", "testflight"]

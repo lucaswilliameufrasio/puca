@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>Puçá</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>O Puçá usa a câmera só para ler QR codes e códigos de barras. Nada é gravado nem enviado.</string>
 	<key>UIUserInterfaceStyle</key>
