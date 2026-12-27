@@ -54,29 +54,15 @@ Esse APK usa a chave de debug e serve só para testar.
 
 ## Publicar
 
-O projeto não guarda chaves. O [mobile-release](https://github.com/lucaswilliameufrasio/mobile-release) lê o
-`release.toml` e coloca a assinatura na hora do build:
+Siga o [passo a passo do mobile-release](https://github.com/lucaswilliameufrasio/mobile-release/blob/main/docs/first-release.md)
+para gerar as chaves, cadastrar os secrets e enviar o primeiro build. No Puçá:
 
-```sh
-export MOBILE_RELEASE_IOS_TEAM_ID=...    # só no iOS: o time da Apple que publica
-mobile-release setup -env signed         # pede as chaves e guarda no seu cofre
-mobile-release deploy -env signed -platform android     # APK e AAB assinados em dist/
-mobile-release deploy -env internal -platform android   # teste interno do Google Play
-mobile-release deploy -env internal -platform ios       # TestFlight, precisa de um Mac
-```
-
-A esteira **Release** do GitHub Actions faz o mesmo e só roda quando alguém aciona. Ela lê as chaves dos
-*environments* `signed` e `internal` do repositório, com estes nomes:
-
-- **Android:** `MOBILE_RELEASE_ANDROID_KEYSTORE_BASE64`, `MOBILE_RELEASE_ANDROID_KEYSTORE_PASSWORD`, `MOBILE_RELEASE_ANDROID_KEY_ALIAS`, `MOBILE_RELEASE_ANDROID_KEY_PASSWORD` e, para enviar à loja, `MOBILE_RELEASE_GOOGLE_PLAY_JSON_BASE64`.
-- **iOS:** `MOBILE_RELEASE_APP_STORE_KEY_ID`, `MOBILE_RELEASE_APP_STORE_ISSUER_ID`, `MOBILE_RELEASE_APP_STORE_PRIVATE_KEY_BASE64` e a *variable* `MOBILE_RELEASE_IOS_TEAM_ID`.
-
-Os dois *environments* já existem e só aceitam o branch `master`. O `internal`, que envia às lojas, para e
-espera a aprovação do mantenedor antes de ler as chaves: abra a execução e use **Review deployments**. O
-`signed` não pede aprovação, porque só gera os pacotes. Guarde as chaves nos *environments*, nunca como
-segredos do repositório, que qualquer execução consegue ler.
-
-O primeiro AAB precisa ser enviado à mão no Play Console: gere com `signed`.
+- O [release.toml](release.toml) usa `com.lucaswilliameufrasio.puca` nas duas plataformas e o scheme `NitroUI` no iOS.
+- A [esteira Release](.github/workflows/release.yml) é manual. Os dois ambientes aceitam apenas `master`.
+- Comece com `signed` e `android`. Baixe o AAB em **Artifacts → puca-android** para o primeiro envio manual.
+  Os pacotes ficam disponíveis por sete dias. O repositório é público e `signed` não exige aprovação.
+- Use `internal` para o teste interno do Play ou TestFlight. Confira o commit em **Review deployments** antes de aprovar.
+  No iOS, configure a variável `MOBILE_RELEASE_IOS_TEAM_ID` e confira a equipe do archive no Xcode.
 
 Feito com [NitroUI](https://nitro-ui.com).
 
