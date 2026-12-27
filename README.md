@@ -71,6 +71,11 @@ A esteira **Release** do GitHub Actions faz o mesmo e só roda quando alguém ac
 - **Android:** `MOBILE_RELEASE_ANDROID_KEYSTORE_BASE64`, `MOBILE_RELEASE_ANDROID_KEYSTORE_PASSWORD`, `MOBILE_RELEASE_ANDROID_KEY_ALIAS`, `MOBILE_RELEASE_ANDROID_KEY_PASSWORD` e, para enviar à loja, `MOBILE_RELEASE_GOOGLE_PLAY_JSON_BASE64`.
 - **iOS:** `MOBILE_RELEASE_APP_STORE_KEY_ID`, `MOBILE_RELEASE_APP_STORE_ISSUER_ID`, `MOBILE_RELEASE_APP_STORE_PRIVATE_KEY_BASE64` e a *variable* `MOBILE_RELEASE_IOS_TEAM_ID`.
 
+Os dois *environments* já existem e só aceitam o branch `master`. O `internal`, que envia às lojas, para e
+espera a aprovação do mantenedor antes de ler as chaves: abra a execução e use **Review deployments**. O
+`signed` não pede aprovação, porque só gera os pacotes. Guarde as chaves nos *environments*, nunca como
+segredos do repositório, que qualquer execução consegue ler.
+
 O primeiro AAB precisa ser enviado à mão no Play Console: gere com `signed`.
 
 Feito com [NitroUI](https://nitro-ui.com).
