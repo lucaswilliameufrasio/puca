@@ -63,9 +63,11 @@ Feito com [NitroUI](https://nitro-ui.com).
 ## Estado
 
 - Leitura pela câmera testada num Poco (Android 15) e num iPhone 14, com códigos mostrados numa tela.
-- Quadro, pausa, "Ler agora" e correção automática de luz estourada: testados no emulador Android. A correção de luz, só no Android, e o zoom em aparelho: **ainda não confirmados**.
+- Pausa entre leituras e ajuste manual de brilho: testados em aparelho.
+- Quadro, "Ler agora" e correção automática de luz estourada: testados no emulador Android. A correção de luz, só no Android, e o zoom em aparelho: **ainda não confirmados**.
 - Foco preso com um toque e brilho por arraste: testados num Poco (Android 15). A trava com toque longo, só no emulador. No iPhone: **ainda não confirmados**.
-- Boleto de 44 dígitos no quadro novo, boleto em papel, pouca luz e lanterna: **ainda não testados**.
+- Boleto de 44 dígitos ampliado num monitor: não cabe no quadro; é preciso afastar o celular. Em tamanho real e em papel: **ainda não testado**.
+- Pouca luz e lanterna: **ainda não testadas**.
 
 ## Licença
 
