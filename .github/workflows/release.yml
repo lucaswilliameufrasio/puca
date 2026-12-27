@@ -40,7 +40,7 @@ jobs:
 
       - name: Install mobile-release
         run: |
-          GOBIN="$RUNNER_TEMP/bin" mise exec go@1.27.3 -- go install github.com/lucaswilliameufrasio/mobile-release/v2/cmd/mobile-release@12b01065de4aeaa7870eaf6626f095ddf6b581ee # v2.5.0
+          GOBIN="$RUNNER_TEMP/bin" mise exec go@1.27.3 -- go install github.com/lucaswilliameufrasio/mobile-release/v2/cmd/mobile-release@9853875a57f11bd0893339b95e4e09c11948eb6c # v2.6.0
 
       - name: Build and publish
         env:
