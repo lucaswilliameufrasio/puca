@@ -58,9 +58,13 @@ Siga o [passo a passo do mobile-release](https://github.com/lucaswilliameufrasio
 para gerar as chaves, cadastrar os secrets e enviar o primeiro build. No Puçá:
 
 - O [release.toml](release.toml) usa `com.lucaswilliameufrasio.puca` nas duas plataformas e o scheme `NitroUI` no iOS.
-- A [esteira Release](.github/workflows/release.yml) é manual. Os dois ambientes aceitam apenas `master`.
+- A [esteira Release](.github/workflows/release.yml) é manual. Escolha `signed` ou `internal` no formulário.
+  Para Android, cadastre as chaves nesses ambientes; para iOS, use `signed-ios` e `internal-ios`,
+  inclusive para a variável `MOBILE_RELEASE_IOS_TEAM_ID`. A chave do Google Play fica só em `internal`.
+  Os quatro ambientes aceitam apenas `master` e exigem aprovação, sem bypass administrativo.
+  Em **Review deployments**, confira o commit, as dependências e o ambiente antes de aprovar.
 - Comece com `signed` e `android`. Baixe o AAB em **Artifacts → puca-android** para o primeiro envio manual.
-  Os pacotes ficam disponíveis por sete dias. O repositório é público e `signed` não exige aprovação.
+  Os pacotes ficam disponíveis por sete dias a usuários autenticados do GitHub. O repositório é público.
 - Use `internal` para o teste interno do Play ou TestFlight. Confira o commit em **Review deployments** antes de aprovar.
   No iOS, configure a variável `MOBILE_RELEASE_IOS_TEAM_ID` e confira a equipe do archive no Xcode.
 
