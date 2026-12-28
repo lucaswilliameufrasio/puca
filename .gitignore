@@ -8,5 +8,13 @@ android/.kotlin/
 android/local.properties
 android/**/build/
 android/**/.cxx/
-.env*.local
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+!android/app/debug.keystore
 dist/
