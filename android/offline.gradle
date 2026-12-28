@@ -1,0 +1,24 @@
+// Redirect plugin, included-build and application resolution to the verified mirror.
+def mirror = new File(System.getenv("RELEASE_MAVEN")).toURI()
+def localOnly = { repos ->
+    repos.clear()
+    repos.maven {
+        url = mirror
+        metadataSources {
+            gradleMetadata()
+            mavenPom()
+        }
+    }
+}
+settingsEvaluated { settings ->
+    localOnly(settings.pluginManagement.repositories)
+    localOnly(settings.dependencyResolutionManagement.repositories)
+}
+beforeProject { project ->
+    localOnly(project.buildscript.repositories)
+    project.afterEvaluate {
+        if (!project.repositories.isEmpty()) {
+            localOnly(project.repositories)
+        }
+    }
+}

@@ -32,8 +32,10 @@ jobs:
     needs: security
     if: github.ref == 'refs/heads/master' && (inputs.environment == 'signed' || inputs.environment == 'internal') && (inputs.platform == 'android' || inputs.platform == 'ios')
     runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     outputs:
+      number: ${{ steps.dependencies.outputs.number }}
+      digest: ${{ steps.integrity.outputs.digest }}
       key: ${{ steps.dependencies.outputs.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,86 +43,85 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # Bun, Node e Java nas versões do mise.toml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lucaswilliameufrasio/mobile-release
+          ref: f7fb606618e912854d70e7ceb36d4c5fe67d4516
+          path: .release-tools
+          persist-credentials: false
+          sparse-checkout: scripts
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache: false
 
       - id: dependencies
+        env:
+          PLATFORM: ${{ inputs.platform }}
         run: |
-          bun install --frozen-lockfile --ignore-scripts
+          python3 -I .release-tools/scripts/verify-build.py "$PLATFORM"
+          bun install --frozen-lockfile --ignore-scripts --no-cache
+          mkdir -p .release-inputs/maven
+          echo "number=$(date -u +%y%j%H%M)" >> "$GITHUB_OUTPUT"
           echo "key=deps-$RUNNER_OS-$RUNNER_ARCH-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch verified Android inputs without running Gradle
+        if: inputs.platform == 'android'
+        working-directory: .release-inputs/maven
+        run: |
+          curl -fsSL --proto '=https' --retry 2 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o ../gradle.zip
+          python3 -I ../../.release-tools/scripts/fetch-maven.py ../../android/gradle/release-verification.xml
+
+      - id: integrity
+        run: |
+          digest=$(python3 -I .release-tools/scripts/dependency-digest.py node_modules Modules/Scanner/node_modules .release-inputs)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: ${{ steps.dependencies.outputs.key }}
           path: |
             node_modules
             Modules/Scanner/node_modules
+            .release-inputs
 
   build:
     needs: install
-    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
-    timeout-minutes: 90
-    outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: deps
-        with:
-          key: ${{ needs.install.outputs.key }}
-          fail-on-cache-miss: true
-          path: |
-            node_modules
-            Modules/Scanner/node_modules
+    uses: ./.github/workflows/unsigned.yml
+    with:
+      platform: ${{ inputs.platform }}
+      number: ${{ needs.install.outputs.number }}
+      copy: primary
+      digest: ${{ needs.install.outputs.digest }}
+      key: ${{ needs.install.outputs.key }}
 
-      - name: Prepare native projects
-        env:
-          HIT: ${{ steps.deps.outputs.cache-hit }}
-        run: |
-          test "$HIT" = true
-          bun run nitro-ui prepare
-          mkdir unsigned
-          echo "NUMBER=$(date -u +%y%j%H%M)" >> "$GITHUB_ENV"
+  repeat:
+    needs: install
+    uses: ./.github/workflows/unsigned.yml
+    with:
+      platform: ${{ inputs.platform }}
+      number: ${{ needs.install.outputs.number }}
+      copy: repeat
+      digest: ${{ needs.install.outputs.digest }}
+      key: ${{ needs.install.outputs.key }}
 
-      - name: Build unsigned Android packages
-        if: inputs.platform == 'android'
-        working-directory: android
-        run: |
-          ./gradlew --no-daemon -PunsignedRelease=true -Pandroid.injected.version.code="$NUMBER" :app:assembleRelease :app:bundleRelease
-          cp app/build/outputs/bundle/release/app-release.aab ../unsigned/app.aab
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ../unsigned/app.apk
-
-      - name: Build unsigned iOS package
-        if: inputs.platform == 'ios'
-        run: |
-          xcodebuild -project ios/NitroUI.xcodeproj -scheme NitroUI -configuration Release \
-            -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION="$NUMBER" build
-          mkdir Payload
-          cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/NitroUI.app" Payload/
-          ditto -c -k --norsrc --keepParent Payload unsigned/app.ipa
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: upload
-        with:
-          name: unsigned-${{ inputs.platform }}-${{ github.run_attempt }}
-          path: |
-            unsigned/app.apk
-            unsigned/app.aab
-            unsigned/app.ipa
-          retention-days: 1
-          if-no-files-found: error
+  verify:
+    needs: [install, build, repeat]
+    uses: lucaswilliameufrasio/mobile-release/.github/workflows/verify-build.yml@eb77ffef9a1364a877d55d7df2e6e8c36e524ddd
+    with:
+      platform: ${{ inputs.platform }}
+      number: ${{ needs.install.outputs.number }}
+      primary: ${{ needs.build.outputs.artifact }}
+      repeat: ${{ needs.repeat.outputs.artifact }}
+      reproducible: true
+      inspect: true
+      sbom: true
+      provenance: true
 
   distribute:
-    needs: build
+    needs: verify
     uses: lucaswilliameufrasio/mobile-release/.github/workflows/isolated-release.yml@0aa26e509e120805c4d32dab6fe5f91528a048e0
     with:
       platform: ${{ inputs.platform }}
       environment: ${{ inputs.environment }}
       identifier: com.lucaswilliameufrasio.puca
-      unsigned-artifact: ${{ needs.build.outputs.artifact }}
+      unsigned-artifact: ${{ needs.verify.outputs.artifact }}
       artifact-name: puca-${{ inputs.platform }}-${{ github.run_attempt }}

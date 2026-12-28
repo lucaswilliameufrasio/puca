@@ -69,6 +69,13 @@ para gerar as chaves, cadastrar os secrets e enviar o primeiro build. No Puçá:
   Antes da aprovação, a [análise de segurança](https://github.com/lucaswilliameufrasio/mobile-release/blob/0642a23644ab62921fdcfa5bc2daec39a68deb16/docs/release-security.md)
   roda sem chaves de publicação. Confira Gitleaks, Zizmor, Semgrep e OSV no resumo da execução.
   Achados ou falhas bloqueiam a esteira. A revisão local com Cururu é opcional.
+  A [verificação dos pacotes](https://github.com/lucaswilliameufrasio/mobile-release/blob/main/docs/build-integrity.md)
+  compara dois builds com a mesma versão em runners distintos. No resumo, confira o SHA-256
+  de cada pacote e o ID do artefato antes de assinar. Baixe `evidence-*` em até sete dias
+  para consultar o inventário de dependências e o registro de origem.
+  O Android compila sem rede, com uma cópia verificada das dependências Maven.
+  No iOS, as revisões dos pacotes Swift ficam fixadas em `Package.resolved` e os scripts
+  do NitroUI rodam sem conexões IP de saída. O Xcode ainda pode acessar a rede.
   Em **Review deployments**, compare o SHA com o relatório e confira as dependências e o ambiente antes de aprovar.
 - Comece com `signed` e `android`. Baixe `app.aab` em **Artifacts → puca-android-1** (o sufixo
   indica a tentativa). O pacote `unsigned-*` é intermediário e não serve para envio.
@@ -84,6 +91,8 @@ Feito com [NitroUI](https://nitro-ui.com).
 - `Modules/Scanner`: módulo nativo reutilizável, a view da câmera (`ScannerView`) e o que o app pede ao sistema (`Scanner`).
 - `src/`: o app. `src/codes.ts` guarda as regras de leitura, com testes.
 - `docs/decisoes.md`: o que foi escolhido e por quê.
+- [Política de release](release-policy.json): permissões, componentes e bibliotecas esperados.
+  Ao atualizar dependências, revise os hashes e a política antes de aprovar o commit.
 
 ## Estado
 

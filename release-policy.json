@@ -1,0 +1,37 @@
+{
+  "workspaces": ["Modules/Scanner"],
+  "swiftLock": "ios/NitroUI.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+  "swiftPins": {
+    "simdutf-swift": "61f496fcdd7f53f713474affae2a13503f318833"
+  },
+  "mavenLock": "android/gradle/release-verification.xml",
+  "wrapperSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+  "distributionSha256": "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78",
+  "ios": {
+    "identifier": "com.lucaswilliameufrasio.puca",
+    "usage": ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription"],
+    "embedded": []
+  },
+  "android": {
+    "identifier": "com.lucaswilliameufrasio.puca",
+    "permissions": [
+      "android.permission.CAMERA",
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+      "com.lucaswilliameufrasio.puca.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "components": [
+      "activity:com.lucaswilliameufrasio.puca.MainActivity:true:",
+      "service:androidx.camera.core.impl.MetadataHolderService:false:",
+      "provider:androidx.startup.InitializationProvider:false:",
+      "receiver:androidx.profileinstaller.ProfileInstallReceiver:true:android.permission.DUMP"
+    ],
+    "abis": ["arm64-v8a", "x86_64"],
+    "libraries": [
+      "libNitroUIRuntime.so", "libc++_shared.so", "libcronet.143.0.7445.0.so",
+      "libfbjni.so", "libhermesvm.so", "libimage_processing_util_jni.so",
+      "libjsi.so", "libsurface_util_jni.so", "libzxingcpp_android.so"
+    ],
+    "executables": ["classes.dex", "assets/main.js"]
+  }
+}
