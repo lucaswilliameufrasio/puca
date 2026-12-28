@@ -21,7 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  security:
+    if: github.ref == 'refs/heads/master'
+    uses: lucaswilliameufrasio/mobile-release/.github/workflows/release-security.yml@0642a23644ab62921fdcfa5bc2daec39a68deb16
+    with:
+      security-scan: true
+      ai-review: false
+
   release:
+    needs: security
     if: github.ref == 'refs/heads/master' && (inputs.environment == 'signed' || inputs.environment == 'internal') && (inputs.platform == 'android' || inputs.platform == 'ios')
     runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 90
@@ -29,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       # Bun, Node e Java nas versões do mise.toml.

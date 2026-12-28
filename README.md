@@ -62,7 +62,10 @@ para gerar as chaves, cadastrar os secrets e enviar o primeiro build. No Puçá:
   Para Android, cadastre as chaves nesses ambientes; para iOS, use `signed-ios` e `internal-ios`,
   inclusive para a variável `MOBILE_RELEASE_IOS_TEAM_ID`. A chave do Google Play fica só em `internal`.
   Os quatro ambientes aceitam apenas `master` e exigem aprovação, sem bypass administrativo.
-  Em **Review deployments**, confira o commit, as dependências e o ambiente antes de aprovar.
+  Antes da aprovação, a [análise de segurança](https://github.com/lucaswilliameufrasio/mobile-release/blob/0642a23644ab62921fdcfa5bc2daec39a68deb16/docs/release-security.md)
+  roda sem chaves de publicação. Confira Gitleaks, Zizmor, Semgrep e OSV no resumo da execução.
+  Achados ou falhas bloqueiam a esteira. A revisão local com Cururu é opcional.
+  Em **Review deployments**, compare o SHA com o relatório e confira as dependências e o ambiente antes de aprovar.
 - Comece com `signed` e `android`. Baixe o AAB em **Artifacts → puca-android** para o primeiro envio manual.
   Os pacotes ficam disponíveis por sete dias a usuários autenticados do GitHub. O repositório é público.
 - Use `internal` para o teste interno do Play ou TestFlight. Confira o commit em **Review deployments** antes de aprovar.
