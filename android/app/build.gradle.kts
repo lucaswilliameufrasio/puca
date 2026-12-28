@@ -32,8 +32,10 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-      // Only for local builds: mobile-release injects the real keystore over this one.
-      signingConfig = signingConfigs.getByName("debug")
+      // The isolated workflow signs on a fresh runner after Gradle exits.
+      if (providers.gradleProperty("unsignedRelease").orNull != "true") {
+        signingConfig = signingConfigs.getByName("debug")
+      }
     }
   }
 }

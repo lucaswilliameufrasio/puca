@@ -21,7 +21,7 @@ signing = "automatic"
 
 # O projeto nativo depende do que o NitroUI gera na instalação.
 [prepare]
-all = ['if [ "${PUCA_PREPARED:-}" != 1 ]; then bun install --frozen-lockfile; fi']
+all = ["bun install --frozen-lockfile"]
 
 [environments.signed]
 description = "Só gera os pacotes assinados em dist/"

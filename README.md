@@ -57,19 +57,25 @@ Esse APK usa a chave de debug e serve só para testar.
 Siga o [passo a passo do mobile-release](https://github.com/lucaswilliameufrasio/mobile-release/blob/main/docs/first-release.md)
 para gerar as chaves, cadastrar os secrets e enviar o primeiro build. No Puçá:
 
-- O [release.toml](release.toml) usa `com.lucaswilliameufrasio.puca` nas duas plataformas e o scheme `NitroUI` no iOS.
+- O identificador é `com.lucaswilliameufrasio.puca` nas duas plataformas e o scheme é `NitroUI` no iOS.
+  O [release.toml](release.toml) continua disponível para execução local.
 - A [esteira Release](.github/workflows/release.yml) é manual. Escolha `signed` ou `internal` no formulário.
-  Para Android, cadastre as chaves nesses ambientes; para iOS, use `signed-ios` e `internal-ios`,
-  inclusive para a variável `MOBILE_RELEASE_IOS_TEAM_ID`. A chave do Google Play fica só em `internal`.
+  Ela separa instalação, build sem chaves, assinatura e envio em máquinas diferentes.
+  Use a [tabela de credenciais da assinatura isolada](https://github.com/lucaswilliameufrasio/mobile-release/blob/main/docs/isolated-release.md).
+  Coloque a keystore e as senhas apenas em `signed`; o JSON do Play, apenas em `internal`.
+  Em `signed-ios`, configure o certificado `.p12`, a senha, o perfil de distribuição e a variável
+  `MOBILE_RELEASE_IOS_TEAM_ID`. Guarde a chave de API da Apple e seus IDs apenas em `internal-ios`.
   Os quatro ambientes aceitam apenas `master` e exigem aprovação, sem bypass administrativo.
   Antes da aprovação, a [análise de segurança](https://github.com/lucaswilliameufrasio/mobile-release/blob/0642a23644ab62921fdcfa5bc2daec39a68deb16/docs/release-security.md)
   roda sem chaves de publicação. Confira Gitleaks, Zizmor, Semgrep e OSV no resumo da execução.
   Achados ou falhas bloqueiam a esteira. A revisão local com Cururu é opcional.
   Em **Review deployments**, compare o SHA com o relatório e confira as dependências e o ambiente antes de aprovar.
-- Comece com `signed` e `android`. Baixe o AAB em **Artifacts → puca-android** para o primeiro envio manual.
-  Os pacotes ficam disponíveis por sete dias a usuários autenticados do GitHub. O repositório é público.
-- Use `internal` para o teste interno do Play ou TestFlight. Confira o commit em **Review deployments** antes de aprovar.
-  No iOS, configure a variável `MOBILE_RELEASE_IOS_TEAM_ID` e confira a equipe do archive no Xcode.
+- Comece com `signed` e `android`. Baixe `app.aab` em **Artifacts → puca-android-1** (o sufixo
+  indica a tentativa). O pacote `unsigned-*` é intermediário e não serve para envio.
+  O repositório é público: usuários autenticados podem baixar os intermediários e os pacotes
+  internos por um dia e os assinados de `signed` por sete dias.
+- Use `internal` para o teste interno do Play ou TestFlight. Aprove primeiro a assinatura e depois
+  o envio. Confira o commit e o artefato em cada etapa.
 
 Feito com [NitroUI](https://nitro-ui.com).
 
@@ -86,7 +92,9 @@ Feito com [NitroUI](https://nitro-ui.com).
 - Correção automática de luz estourada, só no Android e com o brilho em "Auto": confirmada num Poco pelos valores da câmera.
 - Quadro e "Ler agora": testados no emulador Android. Zoom em aparelho: **ainda não confirmado**.
 - Foco preso com um toque e brilho por arraste: testados num Poco (Android 15). A trava com toque longo, só no emulador. No iPhone: **ainda não confirmados**.
-- Assinatura no Android: APK e AAB gerados pelo `mobile-release` com uma chave descartável. Assinatura no iOS, envio às lojas e a esteira: **ainda não testados**.
+- Assinatura isolada: APK e AAB assinados e verificados com uma chave descartável. No Mac, o IPA foi
+  empacotado e verificado com assinatura ad hoc local e identificador de teste. A assinatura de
+  distribuição da Apple, o envio às lojas e a execução no GitHub ainda não foram testados.
 - Boleto de 44 dígitos: lido num Poco, em tamanho real numa tela. Ampliado num monitor, não cabe no quadro e é preciso afastar o celular. Em papel: **ainda não testado**.
 - Pouca luz e lanterna: **ainda não testadas**.
 
